@@ -45,4 +45,3 @@ Configure these variables in your local `.env` file:
 - DB_PASSWORD
 - DB_NAME
 
-**Never upload your `.env` file or database credentials to GitHub.**
