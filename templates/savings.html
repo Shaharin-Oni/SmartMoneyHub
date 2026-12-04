@@ -1,0 +1,419 @@
+{% extends "base.html" %}
+
+{% block title %}Savings{% endblock %}
+
+{% block styles %}
+<style>
+    .form-row.four { grid-template-columns: 2fr 1fr 1fr auto; }
+    .form-row.three-b { grid-template-columns: 1fr 2fr auto; }
+
+    /* ---------- Income split ---------- */
+    .split-bar { display: flex; gap: 3px; height: 18px; border-radius: 999px; overflow: hidden; margin: 6px 0 16px; }
+    .split-bar span { display: block; height: 100%; }
+    .seg-spend { background: linear-gradient(90deg, #12a077, #0b7a5a); }
+    .seg-save  { background: #3b82c4; }
+    .seg-emerg { background: #f0b429; }
+
+    .legend { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 22px; }
+    .legend div { padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: #fcfefd; }
+    .legend small { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
+    .legend small i { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+    .legend b { display: block; font-size: 18px; font-weight: 800; margin-top: 4px; font-variant-numeric: tabular-nums; }
+
+    .table-wrapper { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 620px; }
+    th {
+        text-align: left; padding: 11px 14px;
+        font-size: 12.5px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase;
+        color: var(--muted); background: #f4f9f6; border-bottom: 1px solid var(--line); white-space: nowrap;
+    }
+    th:first-child { border-radius: 12px 0 0 12px; }
+    th:last-child  { border-radius: 0 12px 12px 0; }
+    th.r, td.r { text-align: right; }
+    td { padding: 12px 14px; font-size: 14px; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }
+    tbody tr:last-child td { border-bottom: 0; }
+
+    /* ---------- Emergency ---------- */
+    .emerg { display: grid; grid-template-columns: 1fr 1.4fr; gap: 24px; align-items: start; }
+    .emerg-big { font-size: 30px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+    .emerg-big small { display: block; font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; margin-bottom: 4px; }
+
+    /* ---------- Goals ---------- */
+    .goals {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+        gap: 20px;
+        margin-bottom: 20px;
+    }
+    .goals .card { margin-bottom: 0; display: flex; flex-direction: column; }
+
+    .goal-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; margin-bottom: 14px; }
+    .goal-top h2 { margin: 0; word-break: break-word; }
+
+    .goal-amount { font-size: 22px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: -0.01em; }
+    .goal-amount small { font-size: 13px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+
+    .goal-info { margin: 14px 0; display: grid; gap: 8px; font-size: 13.5px; color: var(--muted); }
+    .goal-info strong { color: var(--ink); }
+    .goal-info .warn { color: var(--warn); font-weight: 600; }
+
+    .goal-actions { margin-top: auto; padding-top: 14px; border-top: 1px solid var(--line); }
+    .deposit-row { display: flex; gap: 10px; }
+    .deposit-row .inline-input { height: 40px; }
+    .deposit-row .btn { height: 40px; padding: 0 18px; font-size: 14px; }
+    .goal-actions .delete-row { margin-top: 12px; }
+    .deposit-source { margin-bottom: 10px; }
+    .deposit-source label { display: block; font-size: 12.5px; font-weight: 700; color: var(--muted); margin-bottom: 5px; }
+    .deposit-source select { height: 40px; font-size: 14px; }
+
+    @media (max-width: 1000px) {
+        .form-row.four { grid-template-columns: 1fr 1fr; }
+        .emerg { grid-template-columns: 1fr; }
+        .legend { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 640px) {
+        .form-row.four, .form-row.three-b { grid-template-columns: 1fr; }
+    }
+</style>
+{% endblock %}
+
+
+{% block header %}
+<div class="page-header">
+    <div>
+        <h1>Savings and emergency fund</h1>
+        <p>{{ savings_percent }}% of every income goes to your savings and {{ emergency_percent }}% to your emergency fund automatically. The rest is yours to spend.</p>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block content %}
+
+<section class="stats">
+    <div class="stat a-blue">
+        <small>Savings fund (free)</small>
+        <b class="{{ 'neg' if funds.savings_free < 0 else '' }}">৳ {{ funds.savings_free|money }}</b>
+        <span class="note">{{ savings_percent }}% of income, ready for your goals</span>
+    </div>
+    <div class="stat a-green">
+        <small>Saved in goals</small>
+        <b class="in">৳ {{ saved_total|money }}</b>
+        <span class="note">Moved from the savings fund</span>
+    </div>
+    <div class="stat a-gold">
+        <small>Emergency fund</small>
+        <b>৳ {{ funds.emergency_balance|money }}</b>
+        <span class="note">{{ emergency_percent }}% of income</span>
+    </div>
+    <div class="stat">
+        <small>Spendable balance</small>
+        <b class="{{ 'neg' if funds.balance < 0 else '' }}">৳ {{ funds.balance|money }}</b>
+        <span class="note">For your expenses</span>
+    </div>
+</section>
+
+
+<!-- ============ How income is split ============ -->
+<section class="card">
+    <h2>How your income is split</h2>
+    <p class="sub">Every time income comes in, it is divided like this</p>
+
+    <div class="split-bar" role="img"
+         aria-label="{{ spendable_percent }}% spendable, {{ savings_percent }}% savings, {{ emergency_percent }}% emergency">
+        <span class="seg-spend" style="width: {{ spendable_percent }}%"></span>
+        <span class="seg-save"  style="width: {{ savings_percent }}%"></span>
+        <span class="seg-emerg" style="width: {{ emergency_percent }}%"></span>
+    </div>
+
+    <div class="legend">
+        <div>
+            <small><i style="background: #12a077"></i>To spend ({{ spendable_percent }}%)</small>
+            <b>৳ {{ funds.spendable_income|money }}</b>
+        </div>
+        <div>
+            <small><i style="background: #3b82c4"></i>Savings ({{ savings_percent }}%)</small>
+            <b>৳ {{ funds.savings_total|money }}</b>
+        </div>
+        <div>
+            <small><i style="background: #f0b429"></i>Emergency ({{ emergency_percent }}%)</small>
+            <b>৳ {{ funds.emergency_total|money }}</b>
+        </div>
+    </div>
+
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Month</th>
+                    <th class="r">Income</th>
+                    <th class="r">Savings ({{ savings_percent }}%)</th>
+                    <th class="r">Emergency ({{ emergency_percent }}%)</th>
+                    <th class="r">To spend ({{ spendable_percent }}%)</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in split %}
+                <tr>
+                    <td><strong>{{ row.label }}</strong></td>
+                    <td class="r">৳ {{ row.income|money }}</td>
+                    <td class="r">৳ {{ row.savings|money }}</td>
+                    <td class="r">৳ {{ row.emergency|money }}</td>
+                    <td class="r">৳ {{ row.spendable|money }}</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+
+<!-- ============ Emergency fund ============ -->
+<section class="card">
+    <h2>Emergency fund</h2>
+    <p class="sub">Keep this for real emergencies only, like a medical bill or a sudden repair</p>
+
+    <div class="emerg">
+
+        <div>
+            <div class="emerg-big">
+                <small>Available now</small>
+                ৳ {{ funds.emergency_balance|money }}
+            </div>
+            {% if funds.emergency_withdrawn > 0 %}
+            <p class="hint">You have used ৳ {{ funds.emergency_withdrawn|money }} so far.</p>
+            {% endif %}
+        </div>
+
+        <div>
+            <form method="POST" action="{{ url_for('use_emergency') }}">
+                <div class="form-row three-b">
+                    <div class="field">
+                        <label for="e_amount">Amount (৳)</label>
+                        <input type="number" id="e_amount" name="amount" min="0.01" step="0.01"
+                               max="{{ [funds.emergency_balance, 0]|max }}" placeholder="e.g. 3000" required>
+                    </div>
+                    <div class="field">
+                        <label for="e_reason">What is it for?</label>
+                        <input type="text" id="e_reason" name="reason" maxlength="150"
+                               placeholder="e.g. Hospital bill" required>
+                    </div>
+                    <button type="submit" class="btn">Use emergency money</button>
+                </div>
+                <p class="hint">The money is added to your spendable balance.</p>
+            </form>
+        </div>
+
+    </div>
+
+    {% if emergency_uses %}
+    <ul class="list" style="margin-top: 18px;">
+        {% for u in emergency_uses %}
+        <li>
+            <div class="left">
+                <span class="name">{{ u.reason }}
+                    <span class="meta">{{ u.date }}</span>
+                </span>
+            </div>
+            <span class="amt">- ৳ {{ u.amount|money }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% endif %}
+</section>
+
+
+<!-- ============ Goals ============ -->
+<section class="card">
+    <h2>Create a goal</h2>
+    <p class="sub">Choose what you are saving for. When you add money, you pick where it comes from: your savings fund, your emergency fund or your spendable balance.</p>
+
+    <form method="POST" action="{{ url_for('add_goal') }}">
+        <div class="form-row four">
+            <div class="field">
+                <label for="name">Goal name</label>
+                <input type="text" id="name" name="name" maxlength="100"
+                       placeholder="e.g. Car, Flat, Laptop" required>
+            </div>
+
+            <div class="field">
+                <label for="target_amount">Target amount (৳)</label>
+                <input type="number" id="target_amount" name="target_amount"
+                       min="0.01" step="0.01" placeholder="e.g. 500000" required>
+            </div>
+
+            <div class="field">
+                <label for="target_date">Target date (optional)</label>
+                <input type="date" id="target_date" name="target_date" min="{{ today }}">
+            </div>
+
+            <button type="submit" class="btn">Create goal</button>
+        </div>
+    </form>
+</section>
+
+
+{% if goals %}
+<section class="goals">
+
+    {% for g in goals %}
+    <div class="card">
+
+        <div class="goal-top">
+            <h2>{{ g.name }}</h2>
+
+            {% if g.reached %}
+            <span class="locked-tag good">Reached</span>
+            {% elif g.overdue %}
+            <span class="locked-tag late">Past target date</span>
+            {% endif %}
+        </div>
+
+        <div class="goal-amount">
+            ৳ {{ g.saved|money }}
+            <small>of ৳ {{ g.target|money }}</small>
+        </div>
+
+        <div style="margin-top: 12px;">
+            <div class="progress" role="progressbar" aria-valuenow="{{ g.percent }}" aria-valuemin="0" aria-valuemax="100">
+                <span style="width: {{ g.percent }}%"></span>
+            </div>
+            <div class="progress-meta">
+                <span>{{ g.percent|round(0)|int }}% saved</span>
+                <span>৳ {{ g.remaining|money }} to go</span>
+            </div>
+        </div>
+
+        <div class="goal-info">
+            {% if g.target_date %}
+            <div>Target date: <strong>{{ g.target_date }}</strong></div>
+            {% endif %}
+
+            {% if g.reached %}
+            <div><strong>Goal reached.</strong> Well done.</div>
+
+            {% elif g.need_per_month is not none %}
+            <div>
+                Save <strong>৳ {{ g.need_per_month|money }}</strong> per month to finish on time
+                ({{ g.months_left }} month{{ '' if g.months_left == 1 else 's' }} left).
+            </div>
+            {% if surplus > 0 and g.need_per_month > surplus %}
+            <div class="warn">Your savings fund gets about ৳ {{ surplus|money }} per month, which is less than that.</div>
+            {% endif %}
+
+            {% elif g.overdue %}
+            <div class="warn">The target date has passed. Keep saving, or delete this goal and create a new one.</div>
+
+            {% elif g.est_months is not none %}
+            <div>
+                Your savings fund gets about ৳ {{ surplus|money }} per month, so this takes about
+                <strong>{{ g.est_months }} month{{ '' if g.est_months == 1 else 's' }}</strong>.
+            </div>
+
+            {% else %}
+            <div>Add some income to get a finish estimate.</div>
+            {% endif %}
+        </div>
+
+        <div class="goal-actions">
+
+            {% if not g.reached %}
+            {% set first_source = 'savings' if funds.savings_free > 0 else ('emergency' if funds.emergency_balance > 0 else 'balance') %}
+            <form method="POST" action="{{ url_for('deposit_to_goal', goal_id=g.id) }}" class="deposit-form">
+
+                <div class="deposit-source">
+                    <label for="src_{{ g.id }}">Take the money from</label>
+                    <select name="source" id="src_{{ g.id }}" class="inline-input src-select">
+                        <option value="savings" data-max="{{ [funds.savings_free, 0]|max }}" {{ 'selected' if first_source == 'savings' }}>Savings fund (৳ {{ [funds.savings_free, 0]|max|money }} free)</option>
+                        <option value="emergency" data-max="{{ [funds.emergency_balance, 0]|max }}" {{ 'selected' if first_source == 'emergency' }}>Emergency fund (৳ {{ [funds.emergency_balance, 0]|max|money }})</option>
+                        <option value="balance" data-max="{{ [funds.balance, 0]|max }}" {{ 'selected' if first_source == 'balance' }}>Spendable balance (৳ {{ [funds.balance, 0]|max|money }})</option>
+                    </select>
+                </div>
+
+                <div class="deposit-row">
+                    <input type="number" class="inline-input amount-input" name="amount"
+                           min="0.01" step="0.01" data-remaining="{{ g.remaining }}"
+                           placeholder="Amount (৳)" aria-label="Amount to save" required>
+                    <button type="submit" class="btn">Save money</button>
+                </div>
+
+                <p class="hint deposit-hint"></p>
+            </form>
+            {% endif %}
+
+            <form method="POST" action="{{ url_for('delete_goal', goal_id=g.id) }}"
+                  class="delete-row"
+                  onsubmit="return confirm('Delete this goal?{% if g.saved > 0 %} The ৳ {{ g.saved|money }} saved will go back to your savings fund.{% endif %}');">
+                <button type="submit" class="btn-sm danger">Delete goal</button>
+            </form>
+
+        </div>
+
+    </div>
+    {% endfor %}
+
+</section>
+
+{% else %}
+<section class="card">
+    <h2>No goals yet</h2>
+    <p class="sub" style="margin-bottom: 0;">Create your first goal above, for example a car or a flat.</p>
+</section>
+{% endif %}
+
+
+<section class="card">
+    <h2>Recent savings</h2>
+    <p class="sub">Your latest goal deposits</p>
+
+    {% if recent %}
+    <ul class="list">
+        {% for r in recent %}
+        <li>
+            <div class="left">
+                <span class="name">{{ r.name }}
+                    <span class="meta">{{ r.date }} &middot; from your {{ r.source }}</span>
+                </span>
+            </div>
+            <span class="amt">৳ {{ r.amount|money }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    {% else %}
+    <p class="list-empty">No goal deposits yet. Pick a goal and save your first amount.</p>
+    {% endif %}
+</section>
+
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+    function money(n) {
+        return Number(n).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+
+    // The amount can not be more than the goal still needs, or the chosen place has
+    document.querySelectorAll('.deposit-form').forEach(function (form) {
+        const select = form.querySelector('.src-select');
+        const input = form.querySelector('.amount-input');
+        const hint = form.querySelector('.deposit-hint');
+        const remaining = parseFloat(input.dataset.remaining);
+
+        function update() {
+            const option = select.options[select.selectedIndex];
+            const available = parseFloat(option.dataset.max);
+            const room = Math.max(0, Math.min(remaining, available));
+            const name = option.text.split(' (')[0].toLowerCase();
+
+            input.max = room > 0 ? room : 0.01;
+            hint.textContent = room > 0
+                ? 'You can add up to \u09f3 ' + money(room) + ' from your ' + name + '.'
+                : 'There is no money available in your ' + name + ' right now.';
+        }
+
+        select.addEventListener('change', update);
+        update();
+    });
+</script>
+{% endblock %}

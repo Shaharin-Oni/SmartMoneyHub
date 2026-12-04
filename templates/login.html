@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login | SmartMoney Hub</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --white: #ffffff;
+            --ink: #12231d;
+            --muted: #5f7169;
+            --line: #dfe7e2;
+            --brand: #0b7a5a;
+            --brand-dark: #086148;
+            --mint: #eef6f2;
+            --danger: #b42318;
+            --danger-bg: #fef3f2;
+            --ok: #067647;
+            --ok-bg: #ecfdf3;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html, body { height: 100%; }
+
+        body {
+            font-family: 'Manrope', system-ui, sans-serif;
+            background: var(--white);
+            color: var(--ink);
+            line-height: 1.5;
+        }
+
+        .page {
+            min-height: 100vh;
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+        }
+
+        /* ---------- Form side ---------- */
+        .form-side {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 40px 28px;
+            background: var(--white);
+        }
+
+        .form-wrap { width: 100%; max-width: 400px; }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            font-weight: 800;
+            font-size: 18px;
+            margin-bottom: 34px;
+        }
+
+        .brand-mark {
+            width: 34px; height: 34px;
+            border-radius: 9px;
+            background: var(--brand);
+            display: grid; place-items: center;
+        }
+
+        .brand-mark svg { width: 18px; height: 18px; }
+
+        h1 {
+            font-size: 30px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            margin-bottom: 8px;
+        }
+
+        .sub { color: var(--muted); font-size: 15px; margin-bottom: 30px; }
+
+        .alert {
+            padding: 12px 14px;
+            border-radius: 10px;
+            font-size: 14px;
+            font-weight: 500;
+            margin-bottom: 20px;
+            border: 1px solid;
+        }
+        .alert.error   { color: var(--danger); background: var(--danger-bg); border-color: #fecdca; }
+        .alert.success { color: var(--ok);     background: var(--ok-bg);     border-color: #abefc6; }
+
+        .field { margin-bottom: 18px; }
+
+        label {
+            display: block;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 7px;
+        }
+
+        .input-wrap { position: relative; }
+
+        input {
+            width: 100%;
+            height: 48px;
+            padding: 0 14px;
+            font: inherit;
+            font-size: 15px;
+            color: var(--ink);
+            background: var(--white);
+            border: 1px solid var(--line);
+            border-radius: 10px;
+            outline: none;
+            transition: border-color .2s, box-shadow .2s;
+        }
+
+        input::placeholder { color: #9aa8a1; }
+
+        input:focus {
+            border-color: var(--brand);
+            box-shadow: 0 0 0 4px rgba(11, 122, 90, 0.12);
+        }
+
+        .toggle {
+            position: absolute;
+            right: 8px; top: 50%;
+            transform: translateY(-50%);
+            border: 0; background: none;
+            color: var(--muted);
+            font: inherit; font-size: 13px; font-weight: 600;
+            padding: 6px 8px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+        .toggle:hover { color: var(--brand); }
+        .toggle:focus-visible { outline: 2px solid var(--brand); }
+
+        .btn {
+            width: 100%;
+            height: 50px;
+            margin-top: 6px;
+            border: 0;
+            border-radius: 10px;
+            background: var(--brand);
+            color: var(--white);
+            font: inherit;
+            font-size: 15px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: background .2s;
+        }
+        .btn:hover { background: var(--brand-dark); }
+        .btn:focus-visible { outline: 3px solid rgba(11,122,90,.35); outline-offset: 2px; }
+
+        .switch {
+            margin-top: 26px;
+            font-size: 14px;
+            color: var(--muted);
+            text-align: center;
+        }
+        .switch a { color: var(--brand); font-weight: 700; text-decoration: none; }
+        .switch a:hover { text-decoration: underline; }
+
+        /* ---------- Showcase side ---------- */
+        .show-side {
+            position: relative;
+            overflow: hidden;
+            background: linear-gradient(140deg, #05382b 0%, #0a6b4f 55%, #14a37a 100%);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 48px;
+        }
+        .show-side::before, .show-side::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .show-side::before { width: 380px; height: 380px; right: -120px; top: -140px; background: rgba(255, 255, 255, 0.08); }
+        .show-side::after  { width: 260px; height: 260px; left: -80px; bottom: -110px; background: rgba(240, 180, 41, 0.18); }
+
+        .show-inner { position: relative; z-index: 1; width: 100%; max-width: 420px; }
+
+        .show-inner h2 {
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.25;
+            margin-bottom: 10px;
+        }
+
+        .show-inner > p { color: rgba(255, 255, 255, 0.8); font-size: 15px; margin-bottom: 28px; }
+
+        .tips, .points { list-style: none; display: grid; gap: 14px; }
+
+        .tips li, .points li {
+            display: flex; gap: 14px; align-items: flex-start;
+            background: rgba(255, 255, 255, 0.11);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 16px;
+            padding: 16px 18px;
+            backdrop-filter: blur(4px);
+        }
+
+        .tip-num, .icon {
+            flex: 0 0 40px; height: 40px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.18);
+            color: #fff;
+            font-weight: 800;
+            display: grid; place-items: center;
+        }
+        .icon svg { width: 20px; height: 20px; stroke: #fff; }
+
+        .tips strong, .points strong { display: block; font-size: 15px; margin-bottom: 2px; }
+        .tips span, .points span { font-size: 13.5px; color: rgba(255, 255, 255, 0.78); }
+
+
+        /* ---------- Back to home ---------- */
+        .back-home {
+            display: inline-flex; align-items: center; gap: 8px;
+            margin-bottom: 26px;
+            padding: 8px 14px 8px 10px;
+            border-radius: 999px;
+            border: 1px solid var(--line);
+            background: #fff;
+            color: var(--muted);
+            font-size: 13.5px; font-weight: 700;
+            text-decoration: none;
+            box-shadow: 0 2px 8px rgba(6, 56, 43, 0.05);
+            transition: color .2s, border-color .2s, transform .15s;
+        }
+        .back-home svg { width: 16px; height: 16px; }
+        .back-home:hover { color: var(--brand); border-color: var(--brand); transform: translateX(-2px); }
+        .back-home:focus-visible { outline: 3px solid rgba(11, 122, 90, 0.35); outline-offset: 2px; }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 900px) {
+            .page { grid-template-columns: 1fr; }
+            .show-side { display: none; }
+            .brand { margin-bottom: 28px; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            * { transition: none !important; }
+        }
+
+        /* ---------- Theme polish ---------- */
+        .form-side {
+            background:
+                radial-gradient(520px 300px at 0% 0%, rgba(18, 160, 119, 0.10), transparent 70%),
+                #ffffff;
+        }
+
+        .brand-mark {
+            background: linear-gradient(135deg, #12a077, #086148);
+            box-shadow: 0 6px 14px rgba(11, 122, 90, 0.30);
+        }
+
+        input { border-radius: 12px; background: #fcfefd; }
+
+        .btn {
+            background: linear-gradient(135deg, #0f9a72, #086148);
+            border-radius: 12px;
+            box-shadow: 0 8px 18px rgba(11, 122, 90, 0.28);
+            transition: transform .15s, box-shadow .2s, filter .2s;
+        }
+        .btn:hover {
+            background: linear-gradient(135deg, #0f9a72, #086148);
+            transform: translateY(-1px);
+            box-shadow: 0 12px 24px rgba(11, 122, 90, 0.34);
+            filter: brightness(1.04);
+        }
+    </style>
+</head>
+
+<body>
+<div class="page">
+
+    <!-- Form -->
+    <main class="form-side">
+        <div class="form-wrap">
+
+            <a class="back-home" href="{{ url_for('home') }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M11 6l-6 6 6 6"/></svg>
+                Back to home
+            </a>
+
+            <a class="brand" href="{{ url_for('home') }}" aria-label="Back to the homepage" style="text-decoration: none; color: inherit;">
+                <span class="brand-mark" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>
+                    </svg>
+                </span>
+                SmartMoney Hub
+            </a>
+
+            <h1>Welcome back</h1>
+            <p class="sub">Log in to see your balance and upcoming expenses.</p>
+
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% for category, message in messages %}
+                    <div class="alert {{ category }}" role="alert">{{ message }}</div>
+                {% endfor %}
+            {% endwith %}
+
+            <form action="{{ url_for('login') }}" method="POST" novalidate>
+
+                <div class="field">
+                    <label for="email">Email address</label>
+                    <input type="email" id="email" name="email"
+                           placeholder="you@example.com"
+                           value="{{ email or '' }}"
+                           autocomplete="email" required>
+                </div>
+
+                <div class="field">
+                    <label for="password">Password</label>
+                    <div class="input-wrap">
+                        <input type="password" id="password" name="password"
+                               placeholder="Enter your password"
+                               autocomplete="current-password" required>
+                        <button type="button" class="toggle" data-target="password">Show</button>
+                    </div>
+                </div>
+
+                <button type="submit" class="btn">Log in</button>
+            </form>
+
+            <p class="switch">
+                New to SmartMoney Hub?
+                <a href="{{ url_for('register') }}">Create an account</a>
+            </p>
+
+        </div>
+    </main>
+
+    <!-- Showcase -->
+    <aside class="show-side" aria-hidden="true">
+        <div class="show-inner">
+            <h2>Small habits, better savings.</h2>
+            <p>Three simple rules to keep your money on track every month.</p>
+
+            <ul class="tips">
+                <li>
+                    <div class="tip-num">1</div>
+                    <div><strong>Pay important bills first</strong><span>Rent and education come before shopping and subscriptions.</span></div>
+                </li>
+                <li>
+                    <div class="tip-num">2</div>
+                    <div><strong>Save before you spend</strong><span>Set aside a fixed amount as soon as your income arrives.</span></div>
+                </li>
+                <li>
+                    <div class="tip-num">3</div>
+                    <div><strong>Review every week</strong><span>A quick look at your transactions helps you catch overspending early.</span></div>
+                </li>
+            </ul>
+        </div>
+    </aside>
+
+</div>
+
+<script>
+    document.querySelectorAll('.toggle').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+            var input = document.getElementById(btn.dataset.target);
+            var show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            btn.textContent = show ? 'Hide' : 'Show';
+        });
+    });
+</script>
+</body>
+</html>

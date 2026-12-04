@@ -1,0 +1,297 @@
+{% extends "base.html" %}
+
+{% block title %}Budget{% endblock %}
+
+{% block header %}
+<div class="page-header">
+    <div>
+        <h1>Budget</h1>
+        <p>Set a spending limit for {{ month.label }}. If you spend too much, this page shows what to do.</p>
+    </div>
+
+    <div class="month-nav">
+        <a class="m-btn" href="{{ url_for('budget', month=month.prev) }}" aria-label="Previous month">&larr;</a>
+
+        <form method="GET" action="{{ url_for('budget') }}">
+            <input type="month" name="month" value="{{ month.key }}"
+                   aria-label="Select month" onchange="if (this.value) this.form.submit()">
+        </form>
+
+        <a class="m-btn" href="{{ url_for('budget', month=month.next) }}" aria-label="Next month">&rarr;</a>
+
+        {% if month.is_locked %}
+        <span class="locked-tag">View only</span>
+        {% endif %}
+
+        {% if not month.is_current %}
+        <a class="m-today" href="{{ url_for('budget') }}">This month</a>
+        {% endif %}
+    </div>
+</div>
+{% endblock %}
+
+
+{% block content %}
+
+{# ---------- Status banner ---------- #}
+<div class="banner {{ status.level }}" role="status">
+
+    {% if status.level == 'danger' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4M12 17h.01"/></svg>
+    {% elif status.level == 'warning' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>
+    {% elif status.level == 'ok' %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.7 2.7L16 9.5"/></svg>
+    {% else %}
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+    {% endif %}
+
+    <div>
+        <strong>
+            {% if status.level == 'danger' %}You are over budget
+            {% elif status.level == 'warning' %}You are close to your limit
+            {% elif status.level == 'ok' %}You are on track
+            {% else %}Nothing to show yet{% endif %}
+        </strong>
+        <p>{{ status.message }}</p>
+    </div>
+</div>
+
+
+{# ---------- Numbers ---------- #}
+<section class="stats">
+    <div class="stat a-green">
+        <small>Income</small>
+        <b class="in">৳ {{ status.income|money }}</b>
+        <span class="note">৳ {{ status.spendable|money }} to spend, {{ savings_percent + emergency_percent }}% set aside</span>
+    </div>
+
+    <div class="stat a-red">
+        <small>Expense</small>
+        <b class="out">৳ {{ status.expense|money }}</b>
+        <span class="note">৳ {{ status.paid|money }} paid &middot; ৳ {{ status.unpaid|money }} unpaid</span>
+    </div>
+
+    <div class="stat a-blue">
+        <small>Spending limit</small>
+        {% if status.limit is not none %}
+        <b>৳ {{ status.limit|money }}</b>
+        {% else %}
+        <b>Not set</b>
+        <span class="note">Your spendable income is used as the limit</span>
+        {% endif %}
+    </div>
+
+    <div class="stat a-gold">
+        <small>{% if status.left < 0 %}Over by{% else %}Left to spend{% endif %}</small>
+        <b class="{{ 'neg' if status.left < 0 else '' }}">৳ {{ status.left|abs|money }}</b>
+        <span class="note">Compared with your {{ status.target_name }}</span>
+    </div>
+</section>
+
+
+{# ---------- Progress ---------- #}
+<section class="card">
+    <h2>Spending so far</h2>
+    <p class="sub">How much of your {{ status.target_name }} is used in {{ month.label }}</p>
+
+    {% if status.cap > 0 %}
+    <div class="progress {{ 'danger' if status.percent > 100 else ('warning' if status.percent >= 80 else '') }}"
+         role="progressbar" aria-valuenow="{{ [status.percent, 100]|min }}" aria-valuemin="0" aria-valuemax="100">
+        <span style="width: {{ [status.percent, 100]|min }}%"></span>
+    </div>
+    <div class="progress-meta">
+        <span>৳ {{ status.expense|money }} spent</span>
+        <span>{{ status.percent|round(0)|int }}% of ৳ {{ status.cap|money }}</span>
+    </div>
+    {% else %}
+    <p class="list-empty">Add an income transaction or set a spending limit to see your progress.</p>
+    {% endif %}
+</section>
+
+
+{# ---------- Limit form (current and future months only) ---------- #}
+{% if not month.is_locked %}
+<section class="card">
+    <h2>Monthly spending limit</h2>
+    <p class="sub">The most you want to spend in {{ month.label }}</p>
+
+    <form method="POST" action="{{ url_for('set_budget_limit') }}">
+        <input type="hidden" name="month" value="{{ month.key }}">
+
+        <div class="form-row two">
+            <div class="field">
+                <label for="limit_amount">Limit (৳)</label>
+                <input type="number" id="limit_amount" name="limit_amount"
+                       min="0.01" step="0.01" placeholder="e.g. 30000"
+                       value="{{ status.limit if status.limit is not none else '' }}">
+            </div>
+
+            <div style="display: flex; gap: 10px;">
+                <button type="submit" class="btn">Save limit</button>
+                {% if status.limit is not none %}
+                <button type="submit" name="action" value="remove" class="btn-sm danger"
+                        style="height: 46px;" formnovalidate>Remove</button>
+                {% endif %}
+            </div>
+        </div>
+
+        {% if suggested_limit %}
+        <p class="hint">
+            Suggested: ৳ {{ suggested_limit|money }} (your income after {{ savings_percent }}% savings and {{ emergency_percent }}% emergency).
+            <button type="button" class="link-btn" id="useSuggestion" data-value="{{ suggested_limit }}">Use this</button>
+        </p>
+        {% endif %}
+    </form>
+</section>
+
+
+{# ---------- What to do when over budget ---------- #}
+{% if cuts is not none %}
+<section class="card">
+    <h2>What to do now</h2>
+    <p class="sub">You are ৳ {{ status.deficit|money }} over your {{ status.target_name }}. Follow these steps.</p>
+
+    <ol style="padding-left: 20px; display: grid; gap: 18px; font-size: 14.5px;">
+
+        <li>
+            <strong>Keep your savings and emergency fund safe.</strong><br>
+            <span style="color: var(--muted);">
+                {{ savings_percent + emergency_percent }}% of your income is already set aside.
+                Try to stay within the ৳ {{ status.spendable|money }} you can spend this month.
+            </span>
+        </li>
+
+        <li>
+            <strong>Postpone or reduce your unpaid bills.</strong>
+            <span style="color: var(--muted);">Lowest priority first. High priority bills are never suggested.</span>
+
+            {% if cuts['items'] %}
+            <ul class="list" style="margin-top: 8px;">
+                {% for item in cuts['items'] %}
+                <li>
+                    <div class="left">
+                        <span class="pill {{ item.priority|lower }}">{{ item.priority }}</span>
+                        <span class="name">{{ item.title }}
+                            <span class="meta">{{ item.category }} &middot; due {{ item.due_date }}</span>
+                        </span>
+                    </div>
+                    <span class="amt">৳ {{ item.amount|money }}</span>
+                </li>
+                {% endfor %}
+            </ul>
+
+            <p style="margin-top: 10px; font-weight: 700;">
+                Postponing these frees ৳ {{ cuts['covered']|money }}.
+                {% if cuts['remaining'] > 0 %}
+                <span style="color: var(--danger);">You would still be ৳ {{ cuts['remaining']|money }} over.</span>
+                {% else %}
+                <span style="color: var(--ok);">That brings you back within budget.</span>
+                {% endif %}
+            </p>
+
+            {% elif status.unpaid <= 0 %}
+            <p class="list-empty" style="margin-top: 6px;">
+                Nothing to postpone: all your expenses this month are already paid, so that money is spent.
+                Avoid new spending until the month ends.
+            </p>
+
+            {% else %}
+            <p class="list-empty" style="margin-top: 6px;">
+                Nothing can be postponed. Your unpaid bills are all High priority.
+            </p>
+            {% endif %}
+        </li>
+
+        {% if cuts['remaining'] > 0 and cuts['high_count'] %}
+        <li>
+            <strong>Cover the rest.</strong><br>
+            <span style="color: var(--muted);">
+                Add extra income, or ask for a later due date on your {{ cuts['high_count'] }} unpaid High priority bill{{ '' if cuts['high_count'] == 1 else 's' }}.
+            </span>
+        </li>
+        {% endif %}
+
+        {% if top_categories %}
+        <li>
+            <strong>Plan for next month.</strong>
+            <span style="color: var(--muted);">These categories took the most money. Try to spend less here:</span>
+            <ul class="list" style="margin-top: 8px;">
+                {% for c in top_categories %}
+                <li>
+                    <span class="name">{{ c.name }}</span>
+                    <span class="amt">৳ {{ c.total|money }} &middot; {{ c.share|round(0)|int }}%</span>
+                </li>
+                {% endfor %}
+            </ul>
+        </li>
+        {% endif %}
+
+    </ol>
+</section>
+{% endif %}
+
+{% else %}
+<section class="card">
+    <h2>{{ month.label }} is closed</h2>
+    <p class="sub" style="margin-bottom: 0;">Previous months are view only, so the limit can no longer be changed.</p>
+</section>
+{% endif %}
+
+
+{# ---------- Where the money went ---------- #}
+<section class="grid-eq">
+
+    <div class="card">
+        <h2>Where your money went</h2>
+        <p class="sub">Expense by category in {{ month.label }}</p>
+
+        {% if categories %}
+        <ul class="list">
+            {% for c in categories %}
+            <li style="display: block;">
+                <div style="display: flex; justify-content: space-between; gap: 12px; margin-bottom: 7px;">
+                    <span class="name">{{ c.name }}</span>
+                    <span class="amt">৳ {{ c.total|money }} &middot; {{ c.share|round(0)|int }}%</span>
+                </div>
+                <div class="progress"><span style="width: {{ c.share }}%"></span></div>
+            </li>
+            {% endfor %}
+        </ul>
+        {% else %}
+        <p class="list-empty">No expenses in {{ month.label }}.</p>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <h2>Set aside this month</h2>
+        <p class="sub">Taken automatically from your {{ month.label }} income</p>
+
+        <div class="stat a-blue" style="box-shadow: none; margin-bottom: 12px;">
+            <small>Savings fund ({{ savings_percent }}%)</small>
+            <b>৳ {{ reserve.savings|money }}</b>
+        </div>
+
+        <div class="stat a-gold" style="box-shadow: none; margin-bottom: 14px;">
+            <small>Emergency fund ({{ emergency_percent }}%)</small>
+            <b>৳ {{ reserve.emergency|money }}</b>
+        </div>
+
+        <a class="btn-sm" href="{{ url_for('savings') }}">Open savings and emergency fund</a>
+    </div>
+
+</section>
+
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+    var useBtn = document.getElementById('useSuggestion');
+    if (useBtn) {
+        useBtn.addEventListener('click', function () {
+            document.getElementById('limit_amount').value = useBtn.dataset.value;
+        });
+    }
+</script>
+{% endblock %}

@@ -1,0 +1,652 @@
+{% extends "base.html" %}
+
+{% block title %}Transactions{% endblock %}
+
+{% block styles %}
+<style>
+    .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+    /* ---------- Search and filter ---------- */
+    .filter-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+    .filter-grid .span2 { grid-column: span 2; }
+    .filter-grid .field input,
+    .filter-grid .field select { height: 42px; font-size: 14px; }
+
+    .filter-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+    .filter-actions .btn { height: 42px; padding: 0 20px; font-size: 14px; }
+
+    .search-box { position: relative; }
+    .search-box svg {
+        position: absolute; left: 13px; top: 50%; transform: translateY(-50%);
+        width: 18px; height: 18px; color: var(--muted); pointer-events: none;
+    }
+    .search-box input { padding-left: 40px; }
+
+    .results-bar {
+        display: flex; flex-wrap: wrap; gap: 10px;
+        margin-bottom: 16px;
+    }
+    .res-chip {
+        display: inline-flex; align-items: baseline; gap: 8px;
+        padding: 9px 15px;
+        border-radius: 12px;
+        background: var(--white);
+        border: 1px solid var(--line);
+        font-size: 13px; font-weight: 600; color: var(--muted);
+        box-shadow: 0 2px 8px rgba(6, 56, 43, 0.04);
+    }
+    .res-chip b { font-size: 15px; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .res-chip.in b  { color: var(--ok); }
+    .res-chip.out b { color: var(--danger); }
+    .res-chip.wait b { color: var(--warn); }
+
+    /* ---------- Add / edit form ---------- */
+    details.form-card { padding: 0; }
+    details.form-card > summary {
+        list-style: none;
+        cursor: pointer;
+        display: flex; justify-content: space-between; align-items: center;
+        padding: 20px 24px;
+        font-size: 17px; font-weight: 800;
+        letter-spacing: -0.01em;
+    }
+    details.form-card > summary::-webkit-details-marker { display: none; }
+    details.form-card > summary .plus {
+        display: inline-flex; align-items: center; gap: 6px;
+        font-size: 13px; font-weight: 700; color: var(--brand);
+        background: var(--mint);
+        padding: 6px 14px;
+        border-radius: 999px;
+    }
+    details.form-card[open] > summary { border-bottom: 1px solid var(--line); }
+    details.form-card .form-body { padding: 24px; }
+
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 18px 20px; }
+    .full-width { grid-column: span 2; }
+    .cancel-link { margin-left: 16px; color: var(--muted); font-size: 14px; font-weight: 600; text-decoration: none; }
+    .cancel-link:hover { color: var(--ink); text-decoration: underline; }
+
+    .lock-card { display: flex; align-items: flex-start; gap: 14px; background: var(--mint); }
+    .lock-card svg { flex: 0 0 22px; width: 22px; height: 22px; margin-top: 2px; }
+    .lock-card h2 { margin-bottom: 4px; }
+    .lock-card p { color: var(--muted); font-size: 14px; max-width: 70ch; }
+
+    /* ---------- Table ---------- */
+    .table-wrapper { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 1020px; }
+
+    th {
+        text-align: left;
+        padding: 12px 14px;
+        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        color: var(--muted);
+        background: #f4f9f6;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+    }
+    th:first-child { border-radius: 12px 0 0 12px; }
+    th:last-child  { border-radius: 0 12px 12px 0; }
+
+    td {
+        padding: 14px;
+        font-size: 14px;
+        border-bottom: 1px solid var(--line);
+        font-variant-numeric: tabular-nums;
+        vertical-align: middle;
+    }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr:hover td { background: #fafdfb; }
+
+    .t-title { font-weight: 700; }
+    .t-title .badge { margin-left: 6px; }
+    .t-desc { display: block; font-size: 12.5px; color: var(--muted); font-weight: 500; max-width: 280px; }
+
+    .income  { color: var(--ok); font-weight: 700; }
+    .expense { color: var(--danger); font-weight: 700; }
+
+    .empty-message { text-align: center; color: var(--muted); padding: 40px 14px; }
+    .empty-message a { color: var(--brand); font-weight: 700; text-decoration: none; }
+    .empty-message a:hover { text-decoration: underline; }
+
+    .actions { display: flex; gap: 8px; align-items: center; flex-wrap: nowrap; }
+    .actions form { margin: 0; }
+
+    /* ---------- Pagination ---------- */
+    .pager { display: flex; justify-content: center; align-items: center; gap: 14px; margin-top: 18px; font-size: 14px; color: var(--muted); font-weight: 600; }
+    .pager .off { opacity: 0.4; pointer-events: none; }
+
+    /* ---------- Info ---------- */
+    .info-card { background: var(--mint); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+    .info-card h3 { font-size: 16px; font-weight: 800; margin-bottom: 8px; }
+    .info-card p { color: var(--muted); font-size: 14px; max-width: 72ch; margin-bottom: 8px; }
+    .info-card p:last-child { margin-bottom: 0; }
+
+    @media (max-width: 1000px) {
+        .filter-grid { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 640px) {
+        .filter-grid { grid-template-columns: 1fr; }
+        .filter-grid .span2 { grid-column: span 1; }
+        .form-grid { grid-template-columns: 1fr; }
+        .full-width { grid-column: span 1; }
+    }
+</style>
+{% endblock %}
+
+
+{% block header %}
+<div class="page-header">
+    <div>
+        <h1>Transactions</h1>
+        <p>Add, search and export your income and expenses.</p>
+    </div>
+
+    <div class="header-right">
+
+        {% if mode == 'month' %}
+        <div class="month-nav">
+            <a class="m-btn" href="{{ tx_url(month=month.prev, page=None) }}" aria-label="Previous month">&larr;</a>
+
+            <form method="GET" action="{{ url_for('transactions') }}">
+                {% for key, value in filters.items() %}
+                <input type="hidden" name="{{ key }}" value="{{ value }}">
+                {% endfor %}
+                <input type="month" name="month" value="{{ month.key }}"
+                       aria-label="Select month" onchange="if (this.value) this.form.submit()">
+            </form>
+
+            <a class="m-btn" href="{{ tx_url(month=month.next, page=None) }}" aria-label="Next month">&rarr;</a>
+
+            {% if month.is_locked %}
+            <span class="locked-tag">View only</span>
+            {% endif %}
+
+            {% if not month.is_current %}
+            <a class="m-today" href="{{ tx_url(month=None, page=None) }}">This month</a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <a class="btn light" href="{{ export_url }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12M7 11l5 5 5-5"/><path d="M4 20h16"/></svg>
+            Export PDF
+        </a>
+
+    </div>
+</div>
+{% endblock %}
+
+
+{% block content %}
+
+<!-- ============ Search and filter ============ -->
+<section class="card">
+
+    <h2>Search and filter</h2>
+    <p class="sub">Find any transaction. For example, choose a category to see all its expenses.</p>
+
+    <form method="GET" action="{{ url_for('transactions') }}">
+        <input type="hidden" name="month" value="{{ month.key }}">
+
+        <div class="filter-grid">
+
+            <div class="field span2">
+                <label for="q">Search</label>
+                <div class="search-box">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+                    <input type="search" id="q" name="q" maxlength="100"
+                           placeholder="Title, category or description"
+                           value="{{ filters.q or '' }}">
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="f_category">Category or type</label>
+                <select id="f_category" name="category">
+                    <option value="">All categories</option>
+                    <optgroup label="One type only">
+                        <option value="type:Income" {{ 'selected' if filters.type == 'Income' and not filters.category }}>All income</option>
+                        <option value="type:Expense" {{ 'selected' if filters.type == 'Expense' and not filters.category }}>All expenses</option>
+                    </optgroup>
+                    <optgroup label="Income categories">
+                        {% for c in income_categories %}
+                        <option value="{{ c }}" {{ 'selected' if filters.category == c }}>{{ c }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    <optgroup label="Expense categories">
+                        {% for c in expense_categories %}
+                        <option value="{{ c }}" {{ 'selected' if filters.category == c }}>{{ c }}</option>
+                        {% endfor %}
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="f_status">Status</label>
+                <select id="f_status" name="status">
+                    <option value="">Paid and unpaid</option>
+                    <option value="Paid" {{ 'selected' if filters.status == 'Paid' }}>Paid</option>
+                    <option value="Unpaid" {{ 'selected' if filters.status == 'Unpaid' }}>Unpaid</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="f_priority">Priority</label>
+                <select id="f_priority" name="priority">
+                    <option value="">Any priority</option>
+                    <option value="High" {{ 'selected' if filters.priority == 'High' }}>High</option>
+                    <option value="Medium" {{ 'selected' if filters.priority == 'Medium' }}>Medium</option>
+                    <option value="Low" {{ 'selected' if filters.priority == 'Low' }}>Low</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="f_scope">Search in</label>
+                <select id="f_scope" name="scope">
+                    <option value="">{{ month.label }}</option>
+                    <option value="all" {{ 'selected' if filters.scope == 'all' }}>All time</option>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="f_from">Date from</label>
+                <input type="date" id="f_from" name="date_from" value="{{ filters.date_from or '' }}">
+            </div>
+
+            <div class="field">
+                <label for="f_to">Date to</label>
+                <input type="date" id="f_to" name="date_to" value="{{ filters.date_to or '' }}">
+            </div>
+
+            <div class="field">
+                <label for="f_min">Min amount (৳)</label>
+                <input type="number" id="f_min" name="min_amount" min="0" step="0.01"
+                       placeholder="0" value="{{ filters.min_amount or '' }}">
+            </div>
+
+            <div class="field">
+                <label for="f_max">Max amount (৳)</label>
+                <input type="number" id="f_max" name="max_amount" min="0" step="0.01"
+                       placeholder="No limit" value="{{ filters.max_amount or '' }}">
+            </div>
+
+            <div class="field span2">
+                <label for="f_sort">Sort by</label>
+                <select id="f_sort" name="sort">
+                    {% for key, label in sort_options.items() %}
+                    <option value="{{ key }}" {{ 'selected' if (filters.sort or 'schedule') == key }}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+
+        </div>
+
+        <div class="filter-actions">
+            <button type="submit" class="btn">Apply filters</button>
+            <a class="btn light" href="{{ url_for('transactions', month=month.key) }}">Clear</a>
+        </div>
+
+        {% if mode == 'range' %}
+        <p class="hint">A date range is used instead of the month or "All time".</p>
+        {% endif %}
+    </form>
+
+</section>
+
+
+<!-- ============ Add / edit form ============ -->
+{% if show_form %}
+<details class="card form-card" {% if edit_item or not has_filters %}open{% endif %}>
+
+    <summary>
+        {% if edit_item %}Edit transaction{% else %}Add new transaction{% endif %}
+        <span class="plus">{% if edit_item %}Editing{% else %}+ Add{% endif %}</span>
+    </summary>
+
+    <div class="form-body">
+        <form action="{% if edit_item %}{{ url_for('edit_transaction', transaction_id=edit_item.id, month=month.key) }}{% else %}{{ url_for('transactions', month=month.key) }}{% endif %}" method="POST">
+
+            <div class="form-grid">
+
+                <div class="field">
+                    <label for="category">Category</label>
+                    <select name="category" id="category" required>
+                        <option value="">Select category</option>
+                        <optgroup label="Income">
+                            {% for c in income_categories %}
+                            <option value="{{ c }}" data-type="Income" {% if edit_item and edit_item.category == c %}selected{% endif %}>{{ c }}</option>
+                            {% endfor %}
+                        </optgroup>
+                        <optgroup label="Expense">
+                            {% for c in expense_categories %}
+                            <option value="{{ c }}" data-type="Expense" {% if edit_item and edit_item.category == c %}selected{% endif %}>{{ c }}</option>
+                            {% endfor %}
+                        </optgroup>
+                    </select>
+                    <span class="hint">Your category decides if it is income or expense.</span>
+                </div>
+
+                <div class="field">
+                    <label for="title">Transaction title</label>
+                    <input type="text" name="title" id="title"
+                           placeholder="e.g. Salary, House rent"
+                           maxlength="150" value="{{ edit_item.title if edit_item else '' }}" required>
+                </div>
+
+                <div class="field">
+                    <label for="amount">Amount (৳)</label>
+                    <input type="number" name="amount" id="amount"
+                           placeholder="Enter amount"
+                           min="0.01" step="0.01"
+                           value="{{ '%.2f'|format(edit_item.amount) if edit_item else '' }}" required>
+                </div>
+
+                <div class="field">
+                    <label for="transaction_date">Transaction date</label>
+                    <input type="date" name="transaction_date" id="transaction_date"
+                           value="{{ edit_item.transaction_date if edit_item else default_date }}" required>
+                </div>
+
+                <div class="field" id="priorityGroup">
+                    <label for="priority">Priority level</label>
+                    <select name="priority" id="priority">
+                        <option value="">Select priority</option>
+                        {% for level in ['High', 'Medium', 'Low'] %}
+                        <option value="{{ level }}" {% if edit_item and edit_item.priority == level %}selected{% endif %}>{{ level }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+
+                <div class="field" id="statusGroup">
+                    <label for="status">Payment status</label>
+                    <select name="status" id="status">
+                        <option value="Paid" {% if not edit_item or edit_item.status == 'Paid' %}selected{% endif %}>Paid (money already spent)</option>
+                        <option value="Unpaid" {% if edit_item and edit_item.status == 'Unpaid' %}selected{% endif %}>Unpaid (bill to pay later)</option>
+                    </select>
+                </div>
+
+                <div class="field" id="dueDateGroup">
+                    <label for="due_date">Due date</label>
+                    <input type="date" name="due_date" id="due_date"
+                           value="{{ edit_item.due_date if edit_item else '' }}">
+                </div>
+
+                <div class="field full-width">
+                    <label for="description">Description (optional)</label>
+                    <textarea name="description" id="description"
+                              placeholder="Write transaction details...">{{ edit_item.description if edit_item and edit_item.description else '' }}</textarea>
+                </div>
+
+                <div class="field full-width">
+                    <div>
+                        <button type="submit" class="btn">{% if edit_item %}Save changes{% else %}Add transaction{% endif %}</button>
+                        {% if edit_item %}
+                        <a href="{{ url_for('transactions', month=month.key) }}" class="cancel-link">Cancel</a>
+                        {% endif %}
+                    </div>
+                </div>
+
+            </div>
+
+        </form>
+    </div>
+
+</details>
+
+{% else %}
+
+<section class="card lock-card">
+    <svg viewBox="0 0 24 24" fill="none" stroke="#0b7a5a" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>
+    </svg>
+    <div>
+        <h2>{{ month.label }} is closed</h2>
+        <p>Previous months are view only. You can look at these transactions and mark bills as paid,
+           but adding, editing or deleting is turned off.</p>
+    </div>
+</section>
+{% endif %}
+
+
+<!-- ============ Results ============ -->
+<div class="results-bar">
+    <span class="res-chip"><b>{{ summary.count }}</b> transaction{{ '' if summary.count == 1 else 's' }}</span>
+    <span class="res-chip in">Income <b>৳ {{ summary.income|money }}</b></span>
+    <span class="res-chip out">Paid <b>৳ {{ summary.paid|money }}</b></span>
+    <span class="res-chip wait">Unpaid <b>৳ {{ summary.unpaid|money }}</b></span>
+</div>
+
+<section class="card">
+
+    <h2>
+        {% if mode == 'all' %}All transactions
+        {% elif mode == 'range' %}Transactions in the chosen dates
+        {% else %}Transactions in {{ month.label }}{% endif %}
+    </h2>
+    <p class="sub">
+        {% if has_filters %}Filtered results{% else %}Unpaid bills come first, ordered by priority{% endif %}
+    </p>
+
+    <div class="table-wrapper">
+
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Category</th>
+                    <th>Date</th>
+                    <th>Type</th>
+                    <th>Amount</th>
+                    <th>Priority</th>
+                    <th>Status</th>
+                    <th>Due date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for item in transactions %}
+                <tr>
+                    <td>
+                        <span class="t-title">{{ item.title }}
+                            {% if item.recurring_id %}<span class="badge recurring">Recurring</span>{% endif %}
+                        </span>
+                        {% if item.description %}<span class="t-desc">{{ item.description }}</span>{% endif %}
+                    </td>
+
+                    <td>{{ item.category }}</td>
+
+                    <td>{{ item.transaction_date or '-' }}</td>
+
+                    <td>
+                        {% if item.type == 'Income' %}
+                            <span class="income">Income</span>
+                        {% else %}
+                            <span class="expense">Expense</span>
+                        {% endif %}
+                    </td>
+
+                    <td>
+                        <span class="{{ 'income' if item.type == 'Income' else 'expense' }}">
+                            {{ '+' if item.type == 'Income' else '-' }} ৳ {{ item.amount|money }}
+                        </span>
+                    </td>
+
+                    <td>
+                        {% if item.priority == 'High' %}<span class="pill high">High</span>
+                        {% elif item.priority == 'Medium' %}<span class="pill medium">Medium</span>
+                        {% elif item.priority == 'Low' %}<span class="pill low">Low</span>
+                        {% else %}-{% endif %}
+                    </td>
+
+                    <td>
+                        {% if item.type == 'Income' %}-
+                        {% elif item.status == 'Unpaid' %}
+                            {% if item.overdue %}<span class="badge overdue">Overdue</span>
+                            {% else %}<span class="badge unpaid">Unpaid</span>{% endif %}
+                        {% else %}<span class="badge paid">Paid</span>{% endif %}
+                    </td>
+
+                    <td>{{ (item.due_date or '-') if item.type == 'Expense' and item.status == 'Unpaid' else '-' }}</td>
+
+                    <td>
+                        <div class="actions">
+
+                            {% if item.type == 'Expense' and item.status == 'Unpaid' %}
+                            <form action="{{ url_for('mark_paid', transaction_id=item.id) }}" method="POST">
+                                <input type="hidden" name="back" value="{{ back_url }}">
+                                <button type="submit" class="btn-sm good">Mark paid</button>
+                            </form>
+                            {% endif %}
+
+                            {% if item.locked %}
+                            <span class="locked-tag">Locked</span>
+                            {% else %}
+                            <a class="btn-sm" href="{{ url_for('edit_transaction', transaction_id=item.id, month=item.transaction_date[:7]) }}">Edit</a>
+
+                            <form action="{{ url_for('delete_transaction', transaction_id=item.id) }}" method="POST"
+                                  onsubmit="return confirm('Delete this transaction? This cannot be undone.');">
+                                <input type="hidden" name="month" value="{{ item.transaction_date[:7] }}">
+                                <input type="hidden" name="back" value="{{ back_url }}">
+                                <button type="submit" class="btn-sm danger">Delete</button>
+                            </form>
+                            {% endif %}
+
+                        </div>
+                    </td>
+                </tr>
+
+                {% else %}
+
+                <tr>
+                    <td colspan="9" class="empty-message">
+                        {% if has_filters %}
+                            No transactions match your filters.
+                            <a href="{{ url_for('transactions', month=month.key) }}">Clear filters</a>
+                        {% elif mode == 'month' %}
+                            No transactions in {{ month.label }}. Add an income or expense above.
+                        {% else %}
+                            No transactions found.
+                        {% endif %}
+                    </td>
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
+
+    {% if total_pages > 1 %}
+    <nav class="pager" aria-label="Pages">
+        <a class="btn-sm {{ 'off' if page <= 1 else '' }}" href="{{ tx_url(page=page - 1) }}">&larr; Previous</a>
+        <span>Page {{ page }} of {{ total_pages }} &middot; {{ total_count }} results</span>
+        <a class="btn-sm {{ 'off' if page >= total_pages else '' }}" href="{{ tx_url(page=page + 1) }}">Next &rarr;</a>
+    </nav>
+    {% endif %}
+
+</section>
+
+
+<!-- ============ Info ============ -->
+<section class="card">
+
+    <h2>How payment status works</h2>
+
+    <div class="info-card">
+        <h3>Paid and unpaid</h3>
+
+        <p>
+            <strong>Paid</strong> means the money is already spent. It is taken out of your balance straight away.
+            Use this when you add an expense after you pay.
+        </p>
+
+        <p>
+            <strong>Unpaid</strong> is a bill you still have to pay, like rent or tuition. It counts in your budget
+            but not in your balance until you click <strong>Mark paid</strong>.
+        </p>
+
+        <p>
+            Unpaid bills are ordered by priority scheduling: High first, then Medium, then Low, and by due date inside each level.
+        </p>
+    </div>
+
+</section>
+
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+
+    const categorySelect = document.getElementById("category");
+
+    if (categorySelect) {
+
+        const prioritySelect = document.getElementById("priority");
+        const priorityGroup = document.getElementById("priorityGroup");
+        const statusSelect = document.getElementById("status");
+        const statusGroup = document.getElementById("statusGroup");
+        const dueDateInput = document.getElementById("due_date");
+        const dueDateGroup = document.getElementById("dueDateGroup");
+
+        // Income or Expense, taken from the chosen category
+        function chosenType() {
+            const option = categorySelect.options[categorySelect.selectedIndex];
+            return option ? (option.dataset.type || "") : "";
+        }
+
+        function updateTransactionFields() {
+
+            const type = chosenType();
+
+            if (type === "Income") {
+
+                // Income does not need priority, status or due date
+                priorityGroup.style.display = "none";
+                statusGroup.style.display = "none";
+                dueDateGroup.style.display = "none";
+
+                prioritySelect.required = false;
+                prioritySelect.value = "";
+                statusSelect.value = "Paid";
+                dueDateInput.required = false;
+                dueDateInput.value = "";
+
+            } else if (type === "Expense") {
+
+                priorityGroup.style.display = "flex";
+                statusGroup.style.display = "flex";
+                prioritySelect.required = true;
+
+                // Only an unpaid bill needs a due date
+                const unpaid = statusSelect.value === "Unpaid";
+                dueDateGroup.style.display = unpaid ? "flex" : "none";
+                dueDateInput.required = unpaid;
+
+            } else {
+
+                // No category chosen yet: show everything
+                priorityGroup.style.display = "flex";
+                statusGroup.style.display = "flex";
+                dueDateGroup.style.display = "flex";
+                prioritySelect.required = false;
+                dueDateInput.required = false;
+            }
+        }
+
+        categorySelect.addEventListener("change", updateTransactionFields);
+        statusSelect.addEventListener("change", updateTransactionFields);
+
+        updateTransactionFields();
+    }
+
+</script>
+{% endblock %}

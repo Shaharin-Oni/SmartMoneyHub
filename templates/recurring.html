@@ -1,0 +1,279 @@
+{% extends "base.html" %}
+
+{% block title %}Recurring{% endblock %}
+
+{% block styles %}
+<style>
+    .form-row.rec { grid-template-columns: repeat(3, 1fr); align-items: end; }
+    .span-all { grid-column: 1 / -1; }
+
+    .table-wrapper { width: 100%; overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; min-width: 1000px; }
+
+    th {
+        text-align: left;
+        padding: 12px 14px;
+        font-size: 12.5px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        text-transform: uppercase;
+        color: var(--muted);
+        background: #f4f9f6;
+        border-bottom: 1px solid var(--line);
+        white-space: nowrap;
+    }
+    th:first-child { border-radius: 12px 0 0 12px; }
+    th:last-child  { border-radius: 0 12px 12px 0; }
+
+    td { padding: 14px; font-size: 14px; border-bottom: 1px solid var(--line); vertical-align: middle; font-variant-numeric: tabular-nums; }
+    tbody tr:last-child td { border-bottom: 0; }
+    tbody tr.paused td { opacity: 0.6; }
+
+    .t-title { font-weight: 700; }
+    .t-desc { display: block; font-size: 12.5px; color: var(--muted); font-weight: 500; max-width: 280px; }
+    .income  { color: var(--ok); font-weight: 700; }
+    .expense { color: var(--danger); font-weight: 700; }
+
+    .actions { display: flex; gap: 8px; align-items: center; }
+    .actions form { margin: 0; }
+
+    .info-card { background: var(--mint); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+    .info-card h3 { font-size: 16px; font-weight: 800; margin-bottom: 10px; }
+    .info-card ul { padding-left: 18px; display: grid; gap: 7px; color: var(--muted); font-size: 14px; max-width: 75ch; }
+    .info-card strong { color: var(--ink); }
+
+    .empty-message { text-align: center; color: var(--muted); padding: 36px 14px; }
+
+    @media (max-width: 850px) { .form-row.rec { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+
+
+{% block header %}
+<div class="page-header">
+    <div>
+        <h1>Recurring transactions</h1>
+        <p>Set up rent, internet, tuition fee or a regular income once. It is added for you every month.</p>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block content %}
+
+<section class="stats three">
+    <div class="stat a-red">
+        <small>Fixed bills each month</small>
+        <b class="out">৳ {{ monthly_out|money }}</b>
+        <span class="note">Active recurring expenses</span>
+    </div>
+    <div class="stat a-green">
+        <small>Fixed income each month</small>
+        <b class="in">৳ {{ monthly_in|money }}</b>
+        <span class="note">Active recurring income</span>
+    </div>
+    <div class="stat a-blue">
+        <small>Items</small>
+        <b>{{ items|length }}</b>
+        <span class="note">{{ month_label }}</span>
+    </div>
+</section>
+
+
+<section class="card">
+    <h2>Add a recurring item</h2>
+    <p class="sub">Choose how much, and which day of the month it repeats</p>
+
+    <form method="POST" action="{{ url_for('add_recurring') }}">
+
+        <div class="form-row rec">
+
+            <div class="field">
+                <label for="r_title">Title</label>
+                <input type="text" id="r_title" name="title" maxlength="150"
+                       placeholder="e.g. House rent, Internet bill, Tuition fee" required>
+            </div>
+
+            <div class="field">
+                <label for="r_amount">Amount (৳)</label>
+                <input type="number" id="r_amount" name="amount" min="0.01" step="0.01" placeholder="e.g. 12000" required>
+            </div>
+
+            <div class="field">
+                <label for="r_category">Category</label>
+                <select id="r_category" name="category" required>
+                    <option value="">Select category</option>
+                    <optgroup label="Expense (a bill)">
+                        {% for c in expense_categories %}
+                        <option value="{{ c }}" data-type="Expense">{{ c }}</option>
+                        {% endfor %}
+                    </optgroup>
+                    <optgroup label="Income">
+                        {% for c in income_categories %}
+                        <option value="{{ c }}" data-type="Income">{{ c }}</option>
+                        {% endfor %}
+                    </optgroup>
+                </select>
+            </div>
+
+            <div class="field">
+                <label for="r_day">Repeats on day</label>
+                <input type="number" id="r_day" name="day_of_month" min="1" max="31" placeholder="1 to 31" required>
+            </div>
+
+            <div class="field" id="r_priority_group">
+                <label for="r_priority">Priority</label>
+                <select id="r_priority" name="priority">
+                    <option value="">Select priority</option>
+                    <option value="High">High</option>
+                    <option value="Medium">Medium</option>
+                    <option value="Low">Low</option>
+                </select>
+            </div>
+
+            <div class="field span-all">
+                <label for="r_desc">Note (optional)</label>
+                <input type="text" id="r_desc" name="description" maxlength="200" placeholder="Anything you want to remember">
+            </div>
+
+            <div>
+                <button type="submit" class="btn">Save recurring item</button>
+            </div>
+
+        </div>
+
+    </form>
+</section>
+
+
+<section class="card">
+
+    <h2>Your recurring items</h2>
+    <p class="sub">Paused items are not added</p>
+
+    <div class="table-wrapper">
+        <table>
+
+            <thead>
+                <tr>
+                    <th>Title</th>
+                    <th>Type</th>
+                    <th>Category</th>
+                    <th>Amount</th>
+                    <th>Repeats</th>
+                    <th>Priority</th>
+                    <th>This month</th>
+                    <th>Next date</th>
+                    <th>Actions</th>
+                </tr>
+            </thead>
+
+            <tbody>
+
+                {% for item in items %}
+                <tr class="{{ '' if item.active else 'paused' }}">
+
+                    <td>
+                        <span class="t-title">{{ item.title }}</span>
+                        {% if item.description %}<span class="t-desc">{{ item.description }}</span>{% endif %}
+                    </td>
+
+                    <td>
+                        {% if item.type == 'Income' %}<span class="income">Income</span>
+                        {% else %}<span class="expense">Expense</span>{% endif %}
+                    </td>
+
+                    <td>{{ item.category }}</td>
+
+                    <td><span class="{{ 'income' if item.type == 'Income' else 'expense' }}">৳ {{ item.amount|money }}</span></td>
+
+                    <td>
+                        Day {{ item.day }}{{ 'th' if 11 <= item.day % 100 <= 13 else {1: 'st', 2: 'nd', 3: 'rd'}.get(item.day % 10, 'th') }} every month
+                    </td>
+
+                    <td>
+                        {% if item.priority == 'High' %}<span class="pill high">High</span>
+                        {% elif item.priority == 'Medium' %}<span class="pill medium">Medium</span>
+                        {% elif item.priority == 'Low' %}<span class="pill low">Low</span>
+                        {% else %}-{% endif %}
+                    </td>
+
+                    <td>
+                        {% if item.state == 'paused' %}<span class="badge paused">Paused</span>
+                        {% elif item.state == 'added' %}<span class="badge paid">Added</span>
+                        {% elif item.state == 'skipped' %}<span class="badge unpaid">Starts next month</span>
+                        {% elif item.state == 'removed' %}<span class="badge paused">Removed this month</span>
+                        {% else %}<span class="badge unpaid">Waiting for its day</span>{% endif %}
+                    </td>
+
+                    <td>{{ item.next_date or '-' }}</td>
+
+                    <td>
+                        <div class="actions">
+                            <form method="POST" action="{{ url_for('toggle_recurring', recurring_id=item.id) }}">
+                                <button type="submit" class="btn-sm">{{ 'Pause' if item.active else 'Resume' }}</button>
+                            </form>
+
+                            <form method="POST" action="{{ url_for('delete_recurring', recurring_id=item.id) }}"
+                                  onsubmit="return confirm('Delete this recurring item? Transactions already added are kept.');">
+                                <button type="submit" class="btn-sm danger">Delete</button>
+                            </form>
+                        </div>
+                    </td>
+
+                </tr>
+                {% else %}
+                <tr>
+                    <td colspan="9" class="empty-message">
+                        Nothing here yet. Add your rent or internet bill above.
+                    </td>
+                </tr>
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+    </div>
+
+</section>
+
+
+<section class="card">
+    <h2>How it works</h2>
+
+    <div class="info-card">
+        <h3>Set it once, forget it</h3>
+        <ul>
+            <li>A recurring <strong>expense</strong> (rent, internet, tuition) is added each month as <strong>Unpaid</strong>, with the due date you chose. Click <strong>Mark paid</strong> on the Transactions page when you pay it.</li>
+            <li>A recurring <strong>income</strong> (salary) is added when its day arrives, as received money.</li>
+            <li>If this month's day has already passed when you save an item, it starts <strong>next month</strong>.</li>
+            <li>Each month is added only once. If you delete this month's copy, it will not come back.</li>
+            <li>Deleting a recurring item keeps the transactions it already added. To change an amount, delete the item and add it again.</li>
+        </ul>
+    </div>
+</section>
+
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+    const catSel = document.getElementById('r_category');
+    const prioGroup = document.getElementById('r_priority_group');
+    const prioSel = document.getElementById('r_priority');
+
+    // The category decides Income or Expense. Only expenses have a priority.
+    function updatePriority() {
+        const option = catSel.options[catSel.selectedIndex];
+        const type = option ? (option.dataset.type || '') : '';
+        const isIncome = type === 'Income';
+
+        prioGroup.style.display = isIncome ? 'none' : 'flex';
+        prioSel.required = type === 'Expense';
+        if (isIncome) prioSel.value = '';
+    }
+
+    catSel.addEventListener('change', updatePriority);
+    updatePriority();
+</script>
+{% endblock %}

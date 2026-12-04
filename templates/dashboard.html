@@ -1,0 +1,577 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard{% endblock %}
+
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block styles %}
+<style>
+    .header-right { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+
+    .live {
+        display: inline-flex; align-items: center; gap: 8px;
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 8px 15px;
+        font-size: 13px; font-weight: 600;
+        color: var(--muted);
+        box-shadow: 0 2px 6px rgba(6, 56, 43, 0.05);
+    }
+    .dot {
+        width: 9px; height: 9px;
+        border-radius: 50%;
+        background: var(--ok);
+        box-shadow: 0 0 0 0 rgba(6, 118, 71, 0.5);
+        animation: pulse 2s infinite;
+    }
+    .live.offline .dot { background: #98a39e; animation: none; }
+    @keyframes pulse {
+        70%  { box-shadow: 0 0 0 8px rgba(6, 118, 71, 0); }
+        100% { box-shadow: 0 0 0 0 rgba(6, 118, 71, 0); }
+    }
+
+    .range-switch {
+        display: inline-flex;
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 3px;
+        gap: 3px;
+        box-shadow: 0 2px 6px rgba(6, 56, 43, 0.05);
+    }
+    .range-switch a {
+        padding: 7px 13px;
+        border-radius: 9px;
+        font-size: 13px;
+        font-weight: 700;
+        color: var(--muted);
+        text-decoration: none;
+        white-space: nowrap;
+    }
+    .range-switch a:hover { color: var(--brand); }
+    .range-switch a.on { background: var(--mint); color: var(--brand); }
+
+    /* ---------- Hero ---------- */
+    .hero {
+        position: relative;
+        overflow: hidden;
+        display: flex; justify-content: space-between; align-items: center;
+        gap: 24px; flex-wrap: wrap;
+        padding: 30px 32px;
+        border-radius: 24px;
+        color: #fff;
+        background: linear-gradient(125deg, #05382b 0%, #0a6b4f 55%, #14a37a 100%);
+        box-shadow: 0 20px 44px rgba(6, 80, 60, 0.28);
+        margin-bottom: 22px;
+    }
+    .hero::before, .hero::after {
+        content: "";
+        position: absolute;
+        border-radius: 50%;
+        pointer-events: none;
+    }
+    .hero::before { width: 320px; height: 320px; right: -80px; top: -150px; background: rgba(255, 255, 255, 0.08); }
+    .hero::after  { width: 220px; height: 220px; right: 140px; bottom: -150px; background: rgba(240, 180, 41, 0.16); }
+
+    .hero-main { position: relative; z-index: 1; }
+    .hero .hello { font-size: 15px; font-weight: 600; color: rgba(255,255,255,0.82); margin-bottom: 14px; }
+    .hero small { display: block; font-size: 13px; font-weight: 600; color: rgba(255,255,255,0.7); }
+    .hero #balance {
+        display: block;
+        font-size: 40px; font-weight: 800;
+        letter-spacing: -0.03em;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.15;
+    }
+    .hero #balance.neg { color: #fecaca; }
+    .hero .hero-note { display: block; margin-top: 6px; font-size: 12.5px; color: rgba(255,255,255,0.68); }
+
+    .hero-side { position: relative; z-index: 1; display: flex; gap: 14px; flex-wrap: wrap; }
+    .chip {
+        min-width: 150px;
+        padding: 14px 18px;
+        border-radius: 16px;
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.18);
+        backdrop-filter: blur(4px);
+    }
+    .chip b { display: block; font-size: 21px; font-weight: 800; font-variant-numeric: tabular-nums; margin-top: 2px; }
+
+    /* ---------- Alert bar ---------- */
+    .alert-bar {
+        display: flex; justify-content: space-between; align-items: center;
+        gap: 12px; flex-wrap: wrap;
+        padding: 14px 18px;
+        border-radius: 14px;
+        border: 1px solid;
+        font-size: 14px; font-weight: 600;
+        margin-bottom: 20px;
+    }
+    .alert-bar[hidden] { display: none; }
+    .alert-bar.danger  { background: var(--danger-bg); border-color: var(--danger-line); color: #7a271a; }
+    .alert-bar.warning { background: var(--warn-bg);   border-color: var(--warn-line);   color: #7a2e0e; }
+    .alert-bar a { color: inherit; font-weight: 800; text-decoration: none; white-space: nowrap; }
+    .alert-bar a:hover { text-decoration: underline; }
+
+    .add-link { display: inline-block; margin-top: 6px; color: var(--brand); font-weight: 700; font-size: 14px; text-decoration: none; }
+    .add-link:hover { text-decoration: underline; }
+
+    @media (max-width: 640px) {
+        .hero { padding: 24px 22px; }
+        .hero #balance { font-size: 32px; }
+    }
+    @media (prefers-reduced-motion: reduce) { .dot { animation: none; } }
+</style>
+{% endblock %}
+
+
+{% block header %}
+<div class="page-header">
+    <div>
+        <h1>Dashboard</h1>
+        <p>Showing <strong>{{ range_label }}</strong>. This page updates automatically.</p>
+    </div>
+
+    <div class="header-right">
+
+        <div class="range-switch" role="group" aria-label="How many months to show">
+            {% for n, label in [(1, '1 month'), (2, '2 months'), (3, '3 months'), (6, '6 months'), (12, '12 months')] %}
+            <a href="{{ url_for('dashboard', month=month.key, range=n) }}" class="{{ 'on' if range_months == n else '' }}">{{ label }}</a>
+            {% endfor %}
+        </div>
+
+        <div class="month-nav">
+            <a class="m-btn" href="{{ url_for('dashboard', month=month.prev, range=range_months) }}" aria-label="Previous month">&larr;</a>
+
+            <form method="GET" action="{{ url_for('dashboard') }}">
+                <input type="hidden" name="range" value="{{ range_months }}">
+                <input type="month" name="month" value="{{ month.key }}"
+                       aria-label="Select month" onchange="if (this.value) this.form.submit()">
+            </form>
+
+            <a class="m-btn" href="{{ url_for('dashboard', month=month.next, range=range_months) }}" aria-label="Next month">&rarr;</a>
+
+            {% if month.is_locked %}
+            <span class="locked-tag">View only</span>
+            {% endif %}
+
+            {% if not month.is_current %}
+            <a class="m-today" href="{{ url_for('dashboard', range=range_months) }}">This month</a>
+            {% endif %}
+        </div>
+
+        <div class="live" id="live" role="status">
+            <span class="dot"></span>
+            <span id="liveText">Live</span>
+        </div>
+
+    </div>
+</div>
+{% endblock %}
+
+
+{% block content %}
+
+<!-- Budget alert -->
+<div class="alert-bar" id="alertBar" role="alert" hidden>
+    <span id="alertText"></span>
+    <a href="{{ url_for('budget', month=month.key) }}">See what to do &rarr;</a>
+</div>
+
+
+<!-- Hero: balance -->
+<section class="hero">
+    <div class="hero-main">
+        <p class="hello">{{ greeting }}, {{ first_name }}</p>
+        <small>Spendable balance</small>
+        <b id="balance" class="{{ 'neg' if balance < 0 else '' }}">৳ {{ balance|money }}</b>
+        <span class="hero-note">After {{ savings_percent }}% savings, {{ emergency_percent }}% emergency and paid bills, includes previous months</span>
+    </div>
+
+    <div class="hero-side">
+        <div class="chip">
+            <small>Savings rate</small>
+            <b id="rate">{{ savings_rate }}%</b>
+        </div>
+        <div class="chip">
+            <small>Unpaid bills</small>
+            <b id="unpaid">৳ {{ unpaid|money }}</b>
+        </div>
+    </div>
+</section>
+
+
+<!-- Summary -->
+<section class="stats">
+    <div class="stat a-green">
+        <small>Income ({{ range_label }})</small>
+        <b id="income" class="in">৳ {{ total_income|money }}</b>
+        <span class="note">{{ savings_percent + emergency_percent }}% is set aside automatically</span>
+    </div>
+    <div class="stat a-red">
+        <small>Expense ({{ range_label }})</small>
+        <b id="expense" class="out">৳ {{ total_expense|money }}</b>
+        <span class="note" id="expenseNote">Paid and unpaid together</span>
+    </div>
+    <div class="stat a-blue">
+        <small>Savings fund</small>
+        <b id="savings">৳ {{ savings_free|money }}</b>
+        <span class="note" id="savingsNote">{{ savings_percent }}% of income &middot; ৳ {{ saved_total|money }} in goals</span>
+    </div>
+    <div class="stat a-gold">
+        <small>Emergency fund</small>
+        <b id="emergency">৳ {{ emergency_fund|money }}</b>
+        <span class="note">{{ emergency_percent }}% of income</span>
+    </div>
+</section>
+
+
+<!-- Charts row 1 -->
+<section class="grid-2">
+
+    <div class="card">
+        <h2>{% if range_months == 1 %}Income and expense by day{% else %}Income vs expense{% endif %}</h2>
+        <p class="sub">{% if range_months == 1 %}Day by day in {{ month.label }}. The line is your income minus expense so far.{% else %}Month by month, {{ range_label }}. The line is what is left over.{% endif %}</p>
+        <div class="chart-box">
+            <canvas id="monthlyChart"></canvas>
+            <div class="empty" id="monthlyEmpty" hidden>No transactions in {{ range_label }}.</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Expense by category</h2>
+        <p class="sub">Where your money went, {{ range_label }}</p>
+        <div class="chart-box">
+            <canvas id="categoryChart"></canvas>
+            <div class="empty" id="categoryEmpty" hidden>Add an expense to see this chart.</div>
+        </div>
+    </div>
+
+</section>
+
+
+<!-- Charts row 2 -->
+<section class="grid-eq">
+
+    <div class="card">
+        <h2>Expense by priority</h2>
+        <p class="sub">High, medium and low priority spending</p>
+        <div class="chart-box short">
+            <canvas id="priorityChart"></canvas>
+            <div class="empty" id="priorityEmpty" hidden>Add an expense to see this chart.</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Unpaid bills</h2>
+        <p class="sub">Pay these first: ordered by priority, then due date</p>
+        <ul class="list" id="upcomingList"></ul>
+    </div>
+
+</section>
+
+
+<!-- Recent -->
+<section class="card">
+    <h2>Recent transactions</h2>
+    <p class="sub">Latest 5 entries, {{ range_label }}</p>
+    <ul class="list" id="recentList"></ul>
+    <a class="add-link" href="{{ url_for('transactions', month=month.key) }}">{% if month.is_locked %}View transactions{% else %}Add or manage transactions{% endif %} &rarr;</a>
+</section>
+
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+    const REFRESH_MS = 5000;               // how often the dashboard refreshes
+    const API_URL = "{{ url_for('dashboard_data', month=month.key, range=range_months) }}";
+    const RANGE_LABEL = "{{ range_label }}";
+    let trendMode = "{{ 'daily' if range_months == 1 else 'monthly' }}";
+    const LOGIN_URL = "{{ url_for('login') }}";
+
+    const PALETTE = ['#0b7a5a', '#2fa37f', '#7cc9ad', '#f0b429', '#e5734a',
+                     '#6c8ebf', '#9b7ede', '#d96c9a', '#5aa9c9', '#a3b18a'];
+
+    function money(n) {
+        return '৳ ' + Number(n).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function shortMoney(n) {
+        n = Number(n);
+        if (n >= 10000000) return (n / 10000000).toFixed(1).replace(/\.0$/, '') + 'Cr';
+        if (n >= 100000)   return (n / 100000).toFixed(1).replace(/\.0$/, '') + 'L';
+        if (n >= 1000)     return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+        return String(n);
+    }
+
+    function esc(text) {
+        const div = document.createElement('div');
+        div.textContent = text == null ? '' : String(text);
+        return div.innerHTML;
+    }
+
+    const chartsReady = typeof Chart !== 'undefined';
+
+    let monthlyChart, categoryChart, priorityChart;
+
+    if (chartsReady) {
+
+        Chart.defaults.font.family = "'Manrope', system-ui, sans-serif";
+        Chart.defaults.color = '#5b6d65';
+
+        monthlyChart = new Chart(document.getElementById('monthlyChart'), {
+            data: {
+                labels: [],
+                datasets: [
+                    { type: 'bar',  label: 'Income',  data: [], backgroundColor: '#0b7a5a', borderRadius: 6, maxBarThickness: 34 },
+                    { type: 'bar',  label: 'Expense', data: [], backgroundColor: '#e5734a', borderRadius: 6, maxBarThickness: 34 },
+                    { type: 'line', label: 'Left over', data: [], borderColor: '#10201a', backgroundColor: '#10201a',
+                      borderWidth: 2, tension: 0.3, pointRadius: 2.5, spanGaps: false }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } },
+                    tooltip: {
+                        callbacks: {
+                            title: items => trendMode === 'daily' ? RANGE_LABEL + ', day ' + items[0].label : items[0].label,
+                            label: c => ' ' + c.dataset.label + ': ' + money(c.parsed.y)
+                        }
+                    }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: {
+                        grid: { color: '#eaf0ec' },
+                        ticks: { callback: v => '৳ ' + shortMoney(v) }
+                    }
+                }
+            }
+        });
+
+        categoryChart = new Chart(document.getElementById('categoryChart'), {
+            type: 'doughnut',
+            data: {
+                labels: [],
+                datasets: [{ data: [], backgroundColor: PALETTE, borderColor: '#ffffff', borderWidth: 3 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '62%',
+                plugins: {
+                    legend: { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } },
+                    tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + money(c.parsed) } }
+                }
+            }
+        });
+
+        priorityChart = new Chart(document.getElementById('priorityChart'), {
+            type: 'bar',
+            data: {
+                labels: ['High', 'Medium', 'Low'],
+                datasets: [{
+                    data: [0, 0, 0],
+                    backgroundColor: ['#d92d20', '#f0b429', '#2fa37f'],
+                    borderRadius: 7,
+                    maxBarThickness: 30
+                }]
+            },
+            options: {
+                indexAxis: 'y',
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: c => ' ' + money(c.parsed.x) } }
+                },
+                scales: {
+                    x: {
+                        beginAtZero: true,
+                        grid: { color: '#eaf0ec' },
+                        ticks: { callback: v => '৳ ' + shortMoney(v) }
+                    },
+                    y: { grid: { display: false } }
+                }
+            }
+        });
+
+    } else {
+        document.querySelectorAll('.chart-box').forEach(function (box) {
+            box.querySelector('canvas').style.display = 'none';
+            const msg = box.querySelector('.empty');
+            msg.hidden = false;
+            msg.textContent = 'Charts could not load. Check your internet connection and refresh.';
+        });
+    }
+
+    function setEmpty(canvasId, emptyId, isEmpty) {
+        document.getElementById(canvasId).style.visibility = isEmpty ? 'hidden' : 'visible';
+        document.getElementById(emptyId).hidden = !isEmpty;
+    }
+
+    function dueText(days) {
+        if (days < 0) {
+            const late = Math.abs(days);
+            return 'Overdue by ' + late + (late === 1 ? ' day' : ' days');
+        }
+        if (days === 0) return 'Due today';
+        if (days === 1) return 'Due tomorrow';
+        return 'Due in ' + days + ' days';
+    }
+
+    function render(data) {
+
+        // ----- Summary -----
+        const balanceEl = document.getElementById('balance');
+        balanceEl.textContent = money(data.balance);
+        balanceEl.classList.toggle('neg', data.balance < 0);
+
+        document.getElementById('income').textContent  = money(data.total_income);
+        document.getElementById('expense').textContent = money(data.total_expense);
+        document.getElementById('savings').textContent   = money(data.savings_free);
+        document.getElementById('emergency').textContent = money(data.emergency_fund);
+        document.getElementById('savingsNote').textContent =
+            data.savings_fund > 0
+                ? 'Free to use \u00b7 ' + money(data.saved_total) + ' in goals'
+                : 'Grows with every income';
+        document.getElementById('unpaid').textContent  = money(data.unpaid);
+        document.getElementById('rate').textContent    = data.savings_rate + '%';
+
+        document.getElementById('expenseNote').textContent =
+            money(data.paid) + ' paid \u00b7 ' + money(data.unpaid) + ' unpaid';
+
+        // ----- Budget alert -----
+        const bar = document.getElementById('alertBar');
+
+        if (data.alert && (data.alert.level === 'danger' || data.alert.level === 'warning')) {
+            bar.className = 'alert-bar ' + data.alert.level;
+            document.getElementById('alertText').textContent = data.alert.message;
+            bar.hidden = false;
+        } else {
+            bar.hidden = true;
+        }
+
+        // ----- Charts -----
+        if (chartsReady) {
+
+            const tr = data.trend;
+            trendMode = tr.mode;
+
+            monthlyChart.data.labels = tr.labels;
+            monthlyChart.data.datasets[0].data = tr.income;
+            monthlyChart.data.datasets[1].data = tr.expense;
+            monthlyChart.data.datasets[2].data = tr.net;
+            monthlyChart.data.datasets[2].label = tr.mode === 'daily' ? 'Net so far' : 'Left over';
+            monthlyChart.update();
+            setEmpty('monthlyChart', 'monthlyEmpty',
+                     !tr.income.some(v => v > 0) && !tr.expense.some(v => v > 0));
+
+            categoryChart.data.labels = data.categories.labels;
+            categoryChart.data.datasets[0].data = data.categories.values;
+            categoryChart.update();
+            setEmpty('categoryChart', 'categoryEmpty', data.categories.values.length === 0);
+
+            priorityChart.data.datasets[0].data = data.priority.values;
+            priorityChart.update();
+            setEmpty('priorityChart', 'priorityEmpty', !data.priority.values.some(v => v > 0));
+        }
+
+        // ----- Unpaid bills -----
+        const upcoming = document.getElementById('upcomingList');
+
+        if (data.upcoming.length === 0) {
+            upcoming.innerHTML = '<li class="list-empty">No unpaid bills. Nice!</li>';
+        } else {
+            upcoming.innerHTML = data.upcoming.map(function (item) {
+                const level = String(item.priority || '').toLowerCase();
+                const late = item.days_left < 0;
+                return '<li>' +
+                    '<div class="left">' +
+                        '<span class="pill ' + esc(level) + '">' + esc(item.priority) + '</span>' +
+                        '<span class="name">' + esc(item.title) +
+                            '<span class="meta">' + (late ? '<b style="color:#b42318">' : '') +
+                            esc(dueText(item.days_left)) + (late ? '</b>' : '') +
+                            ' &middot; ' + esc(item.due_date) + '</span>' +
+                        '</span>' +
+                    '</div>' +
+                    '<span class="amt">' + esc(money(item.amount)) + '</span>' +
+                '</li>';
+            }).join('');
+        }
+
+        // ----- Recent transactions -----
+        const recent = document.getElementById('recentList');
+
+        if (data.recent.length === 0) {
+            recent.innerHTML = '<li class="list-empty">No transactions yet.</li>';
+        } else {
+            recent.innerHTML = data.recent.map(function (item) {
+                const isIncome = item.type === 'Income';
+                return '<li>' +
+                    '<div class="left">' +
+                        '<span class="name">' + esc(item.title) +
+                            '<span class="meta">' + esc(item.category) + ' &middot; ' + esc(item.transaction_date) + '</span>' +
+                        '</span>' +
+                    '</div>' +
+                    '<span class="amt" style="color:' + (isIncome ? '#067647' : '#b42318') + '">' +
+                        (isIncome ? '+ ' : '- ') + esc(money(item.amount)) +
+                    '</span>' +
+                '</li>';
+            }).join('');
+        }
+    }
+
+    function setLive(online, text) {
+        document.getElementById('live').classList.toggle('offline', !online);
+        document.getElementById('liveText').textContent = text;
+    }
+
+    let loading = false;
+
+    async function loadData() {
+        if (loading) return;
+        loading = true;
+
+        try {
+            const response = await fetch(API_URL, { headers: { 'Accept': 'application/json' } });
+
+            if (response.status === 401) {
+                window.location.href = LOGIN_URL;
+                return;
+            }
+
+            if (!response.ok) throw new Error('Server error');
+
+            const data = await response.json();
+            render(data);
+            setLive(true, 'Live \u00b7 updated ' + data.updated_at);
+
+        } catch (error) {
+            setLive(false, 'Reconnecting...');
+        } finally {
+            loading = false;
+        }
+    }
+
+    // First load, then refresh automatically
+    loadData();
+    setInterval(function () {
+        if (!document.hidden) loadData();
+    }, REFRESH_MS);
+
+    // Refresh right away when the user comes back to this tab
+    document.addEventListener('visibilitychange', function () {
+        if (!document.hidden) loadData();
+    });
+</script>
+{% endblock %}

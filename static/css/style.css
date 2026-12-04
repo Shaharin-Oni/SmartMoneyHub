@@ -1,0 +1,133 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap');
+
+/* ===== GLOBAL ===== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Poppins', sans-serif;
+    min-height: 100vh;
+    background: linear-gradient(135deg, #050505, #101a17, #071b15);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 25px;
+    color: #ffffff;
+}
+
+/* ===== REGISTRATION CONTAINER ===== */
+.auth-container {
+    width: 100%;
+    max-width: 450px;
+}
+
+/* ===== REGISTRATION CARD ===== */
+.auth-box {
+    background: #171d22;
+    padding: 42px 38px;
+    border-radius: 24px;
+    box-shadow: 0 18px 55px rgba(0, 0, 0, 0.5);
+    text-align: center;
+    border: 1px solid #263b32;
+    transition: 0.3s ease;
+}
+
+.auth-box:hover {
+    border-color: #00b982;
+    box-shadow: 0 18px 55px rgba(0, 217, 149, 0.12);
+}
+
+/* ===== HEADING ===== */
+.auth-box h1 {
+    color: #00d995;
+    font-size: 30px;
+    font-weight: 800;
+    margin-bottom: 10px;
+    letter-spacing: 0.5px;
+}
+
+.auth-box p {
+    color: #aab8b1;
+    font-size: 13px;
+    margin-bottom: 25px;
+}
+
+/* ===== INPUT FIELDS ===== */
+.auth-box input {
+    width: 100%;
+    padding: 15px 16px;
+    margin-bottom: 17px;
+    border: 1px solid #35443e;
+    border-radius: 12px;
+    background: #222b30;
+    color: #ffffff;
+    font-size: 14px;
+    outline: none;
+    transition: 0.3s ease;
+}
+
+.auth-box input::placeholder {
+    color: #a0aaa5;
+}
+
+.auth-box input:focus {
+    border-color: #00d995;
+    background: #202d28;
+    box-shadow: 0 0 0 4px rgba(0, 217, 149, 0.10);
+}
+
+/* ===== REGISTER BUTTON ===== */
+.auth-box button {
+    width: 100%;
+    padding: 15px;
+    margin-top: 5px;
+    background: linear-gradient(135deg, #00d995, #008f64);
+    color: #06140f;
+    border: none;
+    border-radius: 12px;
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: 0.3s ease;
+}
+
+.auth-box button:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 9px 22px rgba(0, 217, 149, 0.25);
+}
+
+/* ===== LOGIN LINK ===== */
+.auth-box .switch-link {
+    margin-top: 24px;
+    margin-bottom: 0;
+}
+
+.switch-link a {
+    color: #00d995;
+    font-weight: 700;
+    text-decoration: none;
+    transition: 0.3s;
+}
+
+.switch-link a:hover {
+    color: #72ffc9;
+    text-decoration: underline;
+}
+
+/* ===== RESPONSIVE DESIGN ===== */
+@media (max-width: 480px) {
+    body {
+        padding: 15px;
+    }
+
+    .auth-box {
+        padding: 32px 22px;
+    }
+
+    .auth-box h1 {
+        font-size: 25px;
+    }
+}

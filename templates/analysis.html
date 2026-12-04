@@ -1,0 +1,309 @@
+{% extends "base.html" %}
+
+{% block title %}Analysis{% endblock %}
+
+{% block head %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+{% endblock %}
+
+{% block styles %}
+<style>
+    .range-switch {
+        display: inline-flex;
+        background: var(--white);
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        padding: 3px;
+        gap: 3px;
+    }
+    .range-switch a {
+        padding: 7px 16px;
+        border-radius: 8px;
+        font-size: 13.5px;
+        font-weight: 700;
+        color: var(--muted);
+        text-decoration: none;
+    }
+    .range-switch a:hover { color: var(--brand); }
+    .range-switch a.on { background: var(--mint); color: var(--brand); }
+
+    .insights { list-style: none; display: grid; gap: 10px; }
+    .insights li {
+        position: relative;
+        padding: 12px 14px 12px 38px;
+        background: var(--mint);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        font-size: 14.5px;
+        font-weight: 500;
+    }
+    .insights li::before {
+        content: "";
+        position: absolute;
+        left: 15px; top: 19px;
+        width: 9px; height: 9px;
+        border-radius: 50%;
+        background: var(--brand);
+    }
+</style>
+{% endblock %}
+
+
+{% block header %}
+<div class="page-header">
+    <div>
+        <h1>Analysis</h1>
+        <p>See how your income, expenses and savings change over time.</p>
+    </div>
+
+    <div class="range-switch" role="group" aria-label="Time range">
+        <a href="{{ url_for('analysis', range=6) }}" class="{{ 'on' if range_months == 6 else '' }}">6 months</a>
+        <a href="{{ url_for('analysis', range=12) }}" class="{{ 'on' if range_months == 12 else '' }}">12 months</a>
+    </div>
+</div>
+{% endblock %}
+
+
+{% block content %}
+
+<section class="stats">
+    <div class="stat a-green">
+        <small>Average income</small>
+        <b class="in">৳ {{ summary.avg_income|money }}</b>
+        <span class="note">Per active month</span>
+    </div>
+    <div class="stat a-red">
+        <small>Average expense</small>
+        <b class="out">৳ {{ summary.avg_expense|money }}</b>
+        <span class="note">Per active month</span>
+    </div>
+    <div class="stat a-blue">
+        <small>Average left over</small>
+        <b class="{{ 'neg' if summary.avg_net < 0 else '' }}">৳ {{ summary.avg_net|money }}</b>
+        <span class="note">Income minus expense</span>
+    </div>
+    <div class="stat a-gold">
+        <small>Total saved</small>
+        <b>৳ {{ summary.total_saved|money }}</b>
+        <span class="note">In all savings goals</span>
+    </div>
+</section>
+
+
+<section class="card">
+    <h2>Insights</h2>
+    <p class="sub">What your numbers say, last {{ range_months }} months</p>
+
+    <ul class="insights">
+        {% for text in insights %}
+        <li>{{ text }}</li>
+        {% endfor %}
+    </ul>
+</section>
+
+
+<section class="grid-2">
+
+    <div class="card">
+        <h2>Income vs expense</h2>
+        <p class="sub">The line shows what is left after expenses</p>
+        <div class="chart-box">
+            <canvas id="trendChart"></canvas>
+            <div class="empty" id="trendEmpty" hidden>No transactions in this period.</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Expense by category</h2>
+        <p class="sub">Whole period</p>
+        <div class="chart-box">
+            <canvas id="categoryChart"></canvas>
+            <div class="empty" id="categoryEmpty" hidden>No expenses in this period.</div>
+        </div>
+    </div>
+
+</section>
+
+
+<section class="grid-eq">
+
+    <div class="card">
+        <h2>Savings growth</h2>
+        <p class="sub">Bars: saved each month. Line: total saved</p>
+        <div class="chart-box short">
+            <canvas id="savingsChart"></canvas>
+            <div class="empty" id="savingsEmpty" hidden>No savings yet. Start from the Savings page.</div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>Savings rate</h2>
+        <p class="sub">Share of income you kept each month</p>
+        <div class="chart-box short">
+            <canvas id="rateChart"></canvas>
+            <div class="empty" id="rateEmpty" hidden>Add income to see your savings rate.</div>
+        </div>
+    </div>
+
+</section>
+
+{% endblock %}
+
+
+{% block scripts %}
+<script>
+    const DATA = {{ chart_data|tojson }};
+
+    const PALETTE = ['#0b7a5a', '#2fa37f', '#7cc9ad', '#f0b429', '#e5734a',
+                     '#6c8ebf', '#9b7ede', '#d96c9a', '#5aa9c9', '#a3b18a'];
+
+    function money(n) {
+        return '৳ ' + Number(n).toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2
+        });
+    }
+
+    function shortMoney(n) {
+        n = Number(n);
+        const sign = n < 0 ? '-' : '';
+        n = Math.abs(n);
+        if (n >= 10000000) return sign + (n / 10000000).toFixed(1).replace(/\.0$/, '') + 'Cr';
+        if (n >= 100000)   return sign + (n / 100000).toFixed(1).replace(/\.0$/, '') + 'L';
+        if (n >= 1000)     return sign + (n / 1000).toFixed(1).replace(/\.0$/, '') + 'k';
+        return sign + String(n);
+    }
+
+    function showEmpty(canvasId, emptyId, isEmpty) {
+        document.getElementById(canvasId).style.visibility = isEmpty ? 'hidden' : 'visible';
+        document.getElementById(emptyId).hidden = !isEmpty;
+    }
+
+    if (typeof Chart === 'undefined') {
+
+        document.querySelectorAll('.chart-box').forEach(function (box) {
+            box.querySelector('canvas').style.display = 'none';
+            const msg = box.querySelector('.empty');
+            msg.hidden = false;
+            msg.textContent = 'Charts could not load. Check your internet connection and refresh.';
+        });
+
+    } else {
+
+        Chart.defaults.font.family = "'Manrope', system-ui, sans-serif";
+        Chart.defaults.color = '#5f7169';
+
+        const legend = { position: 'bottom', labels: { usePointStyle: true, boxWidth: 8 } };
+
+        // ---- Income vs expense (+ left over line) ----
+        const hasTrend = DATA.income.some(v => v > 0) || DATA.expense.some(v => v > 0);
+
+        new Chart(document.getElementById('trendChart'), {
+            data: {
+                labels: DATA.labels,
+                datasets: [
+                    { type: 'bar',  label: 'Income',  data: DATA.income,  backgroundColor: '#0b7a5a', borderRadius: 6, maxBarThickness: 30 },
+                    { type: 'bar',  label: 'Expense', data: DATA.expense, backgroundColor: '#e5734a', borderRadius: 6, maxBarThickness: 30 },
+                    { type: 'line', label: 'Left over', data: DATA.net, borderColor: '#12231d', backgroundColor: '#12231d',
+                      borderWidth: 2, tension: 0.3, pointRadius: 3 }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: legend,
+                    tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + money(c.parsed.y) } }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: '#eef2f0' }, ticks: { callback: v => '৳ ' + shortMoney(v) } }
+                }
+            }
+        });
+        showEmpty('trendChart', 'trendEmpty', !hasTrend);
+
+        // ---- Expense by category ----
+        new Chart(document.getElementById('categoryChart'), {
+            type: 'doughnut',
+            data: {
+                labels: DATA.categories.labels,
+                datasets: [{ data: DATA.categories.values, backgroundColor: PALETTE, borderColor: '#ffffff', borderWidth: 3 }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                cutout: '62%',
+                plugins: {
+                    legend: legend,
+                    tooltip: { callbacks: { label: c => ' ' + c.label + ': ' + money(c.parsed) } }
+                }
+            }
+        });
+        showEmpty('categoryChart', 'categoryEmpty', DATA.categories.values.length === 0);
+
+        // ---- Savings growth ----
+        const hasSavings = DATA.cumulative.some(v => v > 0);
+
+        new Chart(document.getElementById('savingsChart'), {
+            data: {
+                labels: DATA.labels,
+                datasets: [
+                    { type: 'bar',  label: 'Saved this month', data: DATA.saved, backgroundColor: '#7cc9ad',
+                      borderRadius: 6, maxBarThickness: 30, yAxisID: 'y' },
+                    { type: 'line', label: 'Total saved', data: DATA.cumulative, borderColor: '#0b7a5a', backgroundColor: '#0b7a5a',
+                      borderWidth: 2, tension: 0.3, pointRadius: 3, yAxisID: 'y1' }
+                ]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: legend,
+                    tooltip: { callbacks: { label: c => ' ' + c.dataset.label + ': ' + money(c.parsed.y) } }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y:  { beginAtZero: true, grid: { color: '#eef2f0' }, ticks: { callback: v => '৳ ' + shortMoney(v) } },
+                    y1: { beginAtZero: true, position: 'right', grid: { display: false }, ticks: { callback: v => '৳ ' + shortMoney(v) } }
+                }
+            }
+        });
+        showEmpty('savingsChart', 'savingsEmpty', !hasSavings);
+
+        // ---- Savings rate ----
+        const hasRate = DATA.rate.some(v => v !== null);
+
+        new Chart(document.getElementById('rateChart'), {
+            type: 'line',
+            data: {
+                labels: DATA.labels,
+                datasets: [{
+                    label: 'Savings rate',
+                    data: DATA.rate,
+                    borderColor: '#0b7a5a',
+                    backgroundColor: 'rgba(11, 122, 90, 0.12)',
+                    fill: true,
+                    borderWidth: 2,
+                    tension: 0.3,
+                    pointRadius: 3,
+                    spanGaps: true
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: { display: false },
+                    tooltip: { callbacks: { label: c => ' ' + c.parsed.y + '% of income' } }
+                },
+                scales: {
+                    x: { grid: { display: false } },
+                    y: { grid: { color: '#eef2f0' }, ticks: { callback: v => v + '%' } }
+                }
+            }
+        });
+        showEmpty('rateChart', 'rateEmpty', !hasRate);
+    }
+</script>
+{% endblock %}

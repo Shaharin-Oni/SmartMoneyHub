@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartMoney Hub | Manage your money simply</title>
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --ink: #10201a;
+            --muted: #5b6d65;
+            --brand: #0b7a5a;
+            --gold: #fde68a;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        html { background: #04281f; }
+
+        body {
+            font-family: 'Manrope', system-ui, sans-serif;
+            color: #fff;
+            line-height: 1.5;
+            background: #04281f;
+        }
+
+        /* One full-width background, so there are no empty sides */
+        .page {
+            position: relative;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background:
+                radial-gradient(rgba(255, 255, 255, 0.09) 1.2px, transparent 1.4px) 0 0 / 30px 30px,
+                linear-gradient(135deg, #04281f 0%, #08503b 48%, #0f8f6b 100%);
+        }
+
+        /* Soft shapes so the whole page feels filled, edge to edge */
+        .page::before, .page::after {
+            content: "";
+            position: absolute;
+            border-radius: 50%;
+            pointer-events: none;
+        }
+        .page::before {
+            width: 620px; height: 620px;
+            right: -180px; top: -220px;
+            background: radial-gradient(circle, rgba(255, 255, 255, 0.14), transparent 68%);
+        }
+        .page::after {
+            width: 560px; height: 560px;
+            left: -200px; bottom: -220px;
+            background: radial-gradient(circle, rgba(253, 230, 138, 0.20), transparent 68%);
+        }
+
+        .wrap { position: relative; z-index: 1; width: 100%; max-width: 1120px; margin: 0 auto; padding: 0 28px; }
+
+        /* ---------- Top bar ---------- */
+        .top { padding: 26px 0 0; }
+
+        .brand {
+            display: inline-flex; align-items: center; gap: 11px;
+            font-weight: 800; font-size: 19px;
+            letter-spacing: -0.01em;
+            color: #fff;
+            text-decoration: none;
+        }
+        .brand-mark {
+            width: 40px; height: 40px;
+            border-radius: 12px;
+            background: rgba(255, 255, 255, 0.16);
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            display: grid; place-items: center;
+        }
+        .brand-mark svg { width: 21px; height: 21px; }
+
+        /* ---------- Hero ---------- */
+        main { position: relative; z-index: 1; flex: 1; display: flex; align-items: center; }
+
+        .hero {
+            display: grid;
+            grid-template-columns: 1.1fr 0.9fr;
+            gap: 60px;
+            align-items: center;
+            padding: 30px 0 14px;
+        }
+
+        .eyebrow {
+            display: inline-flex; align-items: center; gap: 8px;
+            padding: 8px 15px;
+            border-radius: 999px;
+            background: rgba(255, 255, 255, 0.12);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            font-size: 13px; font-weight: 700;
+            margin-bottom: 22px;
+        }
+        .eyebrow i { width: 8px; height: 8px; border-radius: 50%; background: #6ee7b7; display: inline-block; }
+
+        h1 {
+            font-size: 54px;
+            font-weight: 800;
+            letter-spacing: -0.035em;
+            line-height: 1.07;
+            margin-bottom: 18px;
+        }
+        h1 span {
+            background: linear-gradient(90deg, #fde68a, #fbbf24);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .lead { font-size: 17.5px; color: rgba(255, 255, 255, 0.8); max-width: 44ch; margin-bottom: 32px; }
+
+        .btn {
+            display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+            height: 56px;
+            padding: 0 34px;
+            border-radius: 14px;
+            background: #fff;
+            color: #08503b;
+            font: inherit; font-size: 16.5px; font-weight: 800;
+            text-decoration: none;
+            box-shadow: 0 16px 34px rgba(0, 0, 0, 0.28);
+            transition: transform .15s, box-shadow .2s;
+        }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 22px 40px rgba(0, 0, 0, 0.34); }
+        .btn:focus-visible { outline: 3px solid rgba(253, 230, 138, 0.8); outline-offset: 3px; }
+        .btn svg { width: 19px; height: 19px; }
+
+        .hint { margin-top: 16px; font-size: 13.5px; color: rgba(255, 255, 255, 0.65); }
+
+        /* ---------- Sample card ---------- */
+        .visual { position: relative; padding: 46px 0; }
+
+        .float {
+            position: absolute;
+            z-index: 2;
+            display: flex; align-items: center; gap: 12px;
+            padding: 12px 18px 12px 14px;
+            border-radius: 16px;
+            background: #fff;
+            color: var(--ink);
+            box-shadow: 0 18px 38px rgba(0, 0, 0, 0.3);
+            animation: floaty 6s ease-in-out infinite;
+        }
+        .float .badge {
+            width: 36px; height: 36px; flex: 0 0 36px;
+            border-radius: 11px;
+            display: grid; place-items: center;
+        }
+        .float .badge svg { width: 19px; height: 19px; }
+        .float b { display: block; font-size: 14px; font-weight: 800; line-height: 1.2; }
+        .float small { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+        .float.one { top: 0; left: -34px; }
+        .float.one .badge { background: #dcfce7; }
+        .float.two { bottom: 0; right: -24px; animation-delay: -3s; }
+        .float.two .badge { background: #fdf3d0; }
+
+        @keyframes floaty {
+            0%, 100% { transform: translateY(0); }
+            50%      { transform: translateY(-9px); }
+        }
+
+        .preview {
+            position: relative;
+            color: var(--ink);
+            background: #fff;
+            padding: 28px;
+            border-radius: 28px;
+            box-shadow: 0 34px 70px rgba(0, 0, 0, 0.35);
+            transform: rotate(1.5deg);
+        }
+        .preview .tag { font-size: 12px; font-weight: 800; color: var(--muted); letter-spacing: 0.05em; text-transform: uppercase; }
+        .preview .label { margin-top: 14px; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+        .preview .amount { font-size: 40px; font-weight: 800; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; line-height: 1.15; color: #08503b; }
+
+        .bars { display: flex; align-items: flex-end; gap: 9px; height: 80px; margin: 20px 0 20px; }
+        .bars span { flex: 1; border-radius: 7px 7px 3px 3px; background: #d4ebe1; }
+        .bars span.hi { background: linear-gradient(180deg, #12a077, #0b7a5a); }
+
+        .chips { display: flex; gap: 10px; flex-wrap: wrap; }
+        .chip {
+            padding: 9px 14px;
+            border-radius: 12px;
+            background: #eaf5ef;
+            font-size: 12.5px; font-weight: 600; color: var(--muted);
+        }
+        .chip b { display: block; font-size: 15px; font-weight: 800; color: #08503b; }
+        .chip.gold { background: #fdf3d0; }
+        .chip.gold b { color: #8a5a00; }
+
+        /* ---------- Features ---------- */
+        .features {
+            display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px;
+            padding: 38px 0 40px;
+        }
+        .feature {
+            background: rgba(255, 255, 255, 0.10);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            border-radius: 20px;
+            padding: 20px 22px;
+            backdrop-filter: blur(6px);
+        }
+        .feature .ico {
+            width: 42px; height: 42px;
+            border-radius: 13px;
+            display: grid; place-items: center;
+            margin-bottom: 12px;
+            background: rgba(255, 255, 255, 0.16);
+        }
+        .feature .ico svg { width: 21px; height: 21px; }
+        .feature h3 { font-size: 16.5px; font-weight: 800; margin-bottom: 3px; }
+        .feature p { font-size: 14px; color: rgba(255, 255, 255, 0.75); }
+
+        footer { position: relative; z-index: 1; text-align: center; padding: 0 0 26px; font-size: 13px; color: rgba(255, 255, 255, 0.55); }
+
+        /* ---------- Responsive ---------- */
+        @media (max-width: 900px) {
+            .hero { grid-template-columns: 1fr; gap: 40px; padding-top: 30px; }
+            h1 { font-size: 40px; }
+            .preview { transform: none; }
+            .features { grid-template-columns: 1fr; padding-top: 28px; }
+            .float.one { left: -6px; }
+            .float.two { right: -6px; }
+        }
+        @media (max-width: 480px) {
+            .wrap { padding: 0 20px; }
+            .top { padding-top: 20px; }
+            .brand { font-size: 17px; }
+            .brand-mark { width: 36px; height: 36px; }
+            h1 { font-size: 33px; }
+            .lead { font-size: 16px; }
+            .btn { width: 100%; }
+            .preview { padding: 22px; }
+            .preview .amount { font-size: 34px; }
+        }
+        @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+    </style>
+</head>
+
+<body>
+<div class="page">
+
+<div class="wrap">
+    <header class="top">
+        <a class="brand" href="{{ url_for('home') }}">
+            <span class="brand-mark" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M3 17l6-6 4 4 8-8"/><path d="M15 7h6v6"/>
+                </svg>
+            </span>
+            SmartMoney Hub
+        </a>
+    </header>
+</div>
+
+
+<main>
+    <div class="wrap">
+
+        <section class="hero">
+
+            <div>
+                <span class="eyebrow"><i></i> Personal finance, made simple</span>
+
+                <h1>Know where your money goes, and <span>make it grow.</span></h1>
+
+                <p class="lead">
+                    Track your income and expenses, plan your bills, and save for your goals, all in one place.
+                </p>
+
+                {% if logged_in %}
+                <a class="btn" href="{{ url_for('dashboard') }}">
+                    Open dashboard
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
+                {% else %}
+                <a class="btn" href="{{ url_for('login') }}">
+                    Log in
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
+                </a>
+                <p class="hint">New here? You can create an account on the next page.</p>
+                {% endif %}
+            </div>
+
+            <div class="visual" aria-hidden="true">
+
+                <div class="preview">
+                <span class="tag">Sample preview</span>
+                <div class="label">Spendable balance</div>
+                <div class="amount">৳ 24,500</div>
+
+                <div class="bars">
+                    <span style="height: 38%"></span>
+                    <span style="height: 62%"></span>
+                    <span style="height: 48%"></span>
+                    <span class="hi" style="height: 92%"></span>
+                    <span style="height: 55%"></span>
+                    <span style="height: 72%"></span>
+                    <span style="height: 44%"></span>
+                </div>
+
+                <div class="chips">
+                    <div class="chip">Savings <b>10%</b></div>
+                    <div class="chip gold">Emergency <b>10%</b></div>
+                    <div class="chip">To spend <b>80%</b></div>
+                </div>
+            </div>
+
+                <div class="float one">
+                    <span class="badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#15803d" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>
+                    </span>
+                    <div><b>House rent paid</b><small>৳ 12,000</small></div>
+                </div>
+
+                <div class="float two">
+                    <span class="badge">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="#a16207" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/></svg>
+                    </span>
+                    <div><b>Savings fund</b><small>+ ৳ 2,450 this month</small></div>
+                </div>
+
+            </div>
+
+        </section>
+
+        <section class="features">
+
+            <div class="feature">
+                <div class="ico">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h13M16 3l4 4-4 4"/><path d="M17 17H4M8 13l-4 4 4 4"/></svg>
+                </div>
+                <h3>Track everything</h3>
+                <p>Income, expenses and bills, paid or unpaid.</p>
+            </div>
+
+            <div class="feature">
+                <div class="ico">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M16 12h5"/></svg>
+                </div>
+                <h3>Stay on budget</h3>
+                <p>Set a limit and get an alert before you overspend.</p>
+            </div>
+
+            <div class="feature">
+                <div class="ico">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r="0.6"/></svg>
+                </div>
+                <h3>Save for goals</h3>
+                <p>A car, a flat or an emergency. Savings are set aside for you.</p>
+            </div>
+
+        </section>
+
+    </div>
+</main>
+
+<footer>&copy; SmartMoney Hub</footer>
+
+</div>
+</body>
+</html>
